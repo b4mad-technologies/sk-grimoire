@@ -7,14 +7,17 @@
 
 use spellkave_dsl::diagnostic_codes::{MF_DSL_KERNEL_FACT_SPELLING, MF_DSL_KERNEL_FACT_SUBJECT};
 use spellkave_dsl::{
-    evaluate_int_expression, evaluate_predicate_expression, parse_int_expression,
-    parse_predicate, DeterministicRng, EvaluationContext, EvaluationError, EvaluationLimits,
-    KernelFact, Op, ReadKernelFact, SubjectRef, ValueType,
+    evaluate_int_expression, evaluate_predicate_expression, parse_int_expression, parse_predicate,
+    DeterministicRng, EvaluationContext, EvaluationError, EvaluationLimits, KernelFact, Op,
+    ReadKernelFact, SubjectRef, ValueType,
 };
 
 const TERMS: [(&str, KernelFact); 8] = [
     ("world.tick", KernelFact::Tick),
-    ("actor.dispatch_arg_quantity", KernelFact::DispatchArgQuantity),
+    (
+        "actor.dispatch_arg_quantity",
+        KernelFact::DispatchArgQuantity,
+    ),
     (
         "actor.resolution_roll_modifier",
         KernelFact::ResolutionRollModifier,
@@ -89,7 +92,11 @@ fn the_old_stat_spelling_is_refused_with_the_new_term() {
 
 #[test]
 fn a_term_on_another_subject_is_refused() {
-    for source in ["actor.entity_id", "target.tick", "world.dispatch_arg_quantity"] {
+    for source in [
+        "actor.entity_id",
+        "target.tick",
+        "world.dispatch_arg_quantity",
+    ] {
         let failure = parse_int_expression(source).expect_err("wrong subject must be refused");
         assert_eq!(
             failure.diagnostics[0].code, MF_DSL_KERNEL_FACT_SUBJECT,

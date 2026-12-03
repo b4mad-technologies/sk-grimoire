@@ -10,11 +10,12 @@ use diagnostic_codes::{
     MF_DSL_EXPECTED_EQUAL, MF_DSL_EXPECTED_FIELD, MF_DSL_EXPECTED_IDENT, MF_DSL_EXPECTED_INT,
     MF_DSL_EXPECTED_LPAREN, MF_DSL_EXPECTED_METHOD, MF_DSL_EXPECTED_RPAREN,
     MF_DSL_EXPECTED_SEMICOLON, MF_DSL_EXPECTED_STRING, MF_DSL_EXPECTED_SUBJECT,
-    MF_DSL_EXPECTED_TEXT, MF_DSL_EXPECTED_TEXT_READ, MF_DSL_INT_FIELD, MF_DSL_MACRO_ARG_TYPE,
-    MF_DSL_MACRO_ARITY, MF_DSL_MACRO_ID, MF_DSL_MACRO_IN_BODY, MF_DSL_MACRO_RETURN_TYPE,
-    MF_DSL_MACRO_UNAVAILABLE, MF_DSL_MACRO_UNKNOWN, MF_DSL_MACRO_UNSUPPORTED_TYPE, MF_DSL_TRAILING,
-    MF_DSL_UNKNOWN_BINDING_SCOPE, MF_DSL_UNKNOWN_CHAR, MF_DSL_UNKNOWN_EVENT_BINDING,
-    MF_DSL_UNKNOWN_PRIMITIVE, MF_DSL_UNKNOWN_SUBJECT, MF_DSL_UNTERMINATED_STRING,
+    MF_DSL_EXPECTED_TEXT, MF_DSL_EXPECTED_TEXT_READ, MF_DSL_INT_FIELD, MF_DSL_KERNEL_FACT_SPELLING,
+    MF_DSL_KERNEL_FACT_SUBJECT, MF_DSL_MACRO_ARG_TYPE, MF_DSL_MACRO_ARITY, MF_DSL_MACRO_ID,
+    MF_DSL_MACRO_IN_BODY, MF_DSL_MACRO_RETURN_TYPE, MF_DSL_MACRO_UNAVAILABLE, MF_DSL_MACRO_UNKNOWN,
+    MF_DSL_MACRO_UNSUPPORTED_TYPE, MF_DSL_TRAILING, MF_DSL_UNKNOWN_BINDING_SCOPE,
+    MF_DSL_UNKNOWN_CHAR, MF_DSL_UNKNOWN_EVENT_BINDING, MF_DSL_UNKNOWN_PRIMITIVE,
+    MF_DSL_UNKNOWN_SUBJECT, MF_DSL_UNTERMINATED_STRING,
 };
 
 pub use eval::{
@@ -22,7 +23,7 @@ pub use eval::{
     evaluate_offer_predicate_expression, evaluate_predicate_expression,
     evaluate_predicate_expression_with_report, validate_int_roll_table_usage, BindingFact,
     ChannelPoolFact, ComposedRollBias, EvaluationContext, EvaluationError, EvaluationLimits,
-    EvaluationValue, ImpliedByCountFact, ItemDslSourceFact, OccupantsAtFact,
+    EvaluationValue, ImpliedByCountFact, ItemDslSourceFact, KernelFactValue, OccupantsAtFact,
     ParticipantTagGroupCountFact, PeersNearTargetFact, PredicateEvaluation, RollModifier,
     RollTableEntryFact, RollTableIntValidationError, RollTableSelection, StochasticDraw,
     SubjectBoolFact, SubjectIdFact, SubjectIntFact, SubjectResourceBoundFact, SubjectTextFact,
@@ -34,8 +35,6 @@ pub use spatial::{
     validate_spatial_reference_for_insert, H3CellRef, LocationDefinitionRef, PlaceEdgeRef,
     PlaceNodeRef, SpatialReference, SpatialReferenceValidationError, TileRef,
 };
-
-pub const WORLD_TICK_FIELD_ID: &str = "core/tick";
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -222,6 +221,110 @@ pub enum ArithmeticOp {
 pub struct ReadField {
     pub subject: SubjectRef,
     pub field_id: String,
+}
+
+/// A value the kernel computes, read through a DSL term of its own
+/// (ADR-0175). Authors write `<subject>.<term>`, for example
+/// `actor.dispatch_arg_quantity`; the caller pushes the value into
+/// [`EvaluationContext::kernel_facts`]. The set is closed: no fact id passes
+/// between the DSL and the kernel as a string. A new fact is a K-5 event
+/// (ADR-0011 Appendix A).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum KernelFact {
+    /// `world.tick`: the current world tick.
+    Tick,
+    /// `actor.dispatch_arg_quantity`: the `quantity` argument of the
+    /// dispatching action; absent when the dispatch carries none.
+    DispatchArgQuantity,
+    /// `actor.resolution_roll_modifier`: the composed roll modifier of the
+    /// resolution, `1` advantage, `-1` disadvantage, `0` neither.
+    ResolutionRollModifier,
+    /// `target.distance_to_actor_mm`: straight-line distance from the actor
+    /// to the target, in millimetres.
+    DistanceToActorMm,
+    /// `actor.distance_to_departed_mm`: distance from a reacting actor to the
+    /// node a mover left, in millimetres.
+    DistanceToDepartedMm,
+    /// `actor.distance_to_destination_mm`: distance from a reacting actor to
+    /// the node a mover enters, in millimetres.
+    DistanceToDestinationMm,
+    /// `target.entity_id`: the entity id of the condition holder a hook runs
+    /// for.
+    EntityId,
+    /// `target.session_id`: the session of the condition holder a hook runs
+    /// for.
+    SessionId,
+}
+
+impl KernelFact {
+    /// Every kernel fact, in declaration order.
+    pub const ALL: [KernelFact; 8] = [
+        KernelFact::Tick,
+        KernelFact::DispatchArgQuantity,
+        KernelFact::ResolutionRollModifier,
+        KernelFact::DistanceToActorMm,
+        KernelFact::DistanceToDepartedMm,
+        KernelFact::DistanceToDestinationMm,
+        KernelFact::EntityId,
+        KernelFact::SessionId,
+    ];
+
+    /// The term name, the part after `<subject>.`.
+    pub fn term(self) -> &'static str {
+        match self {
+            KernelFact::Tick => "tick",
+            KernelFact::DispatchArgQuantity => "dispatch_arg_quantity",
+            KernelFact::ResolutionRollModifier => "resolution_roll_modifier",
+            KernelFact::DistanceToActorMm => "distance_to_actor_mm",
+            KernelFact::DistanceToDepartedMm => "distance_to_departed_mm",
+            KernelFact::DistanceToDestinationMm => "distance_to_destination_mm",
+            KernelFact::EntityId => "entity_id",
+            KernelFact::SessionId => "session_id",
+        }
+    }
+
+    /// The one subject the term is read on.
+    pub fn subject(self) -> SubjectRef {
+        match self {
+            KernelFact::Tick => SubjectRef::World,
+            KernelFact::DispatchArgQuantity
+            | KernelFact::ResolutionRollModifier
+            | KernelFact::DistanceToDepartedMm
+            | KernelFact::DistanceToDestinationMm => SubjectRef::Actor,
+            KernelFact::DistanceToActorMm | KernelFact::EntityId | KernelFact::SessionId => {
+                SubjectRef::Target
+            }
+        }
+    }
+
+    /// The source text of the term, for example `world.tick`.
+    pub fn source(self) -> String {
+        let subject = match self.subject() {
+            SubjectRef::World => "world",
+            SubjectRef::Actor => "actor",
+            _ => "target",
+        };
+        format!("{subject}.{}", self.term())
+    }
+
+    /// The fact a term name names, on any subject.
+    pub fn from_term(term: &str) -> Option<KernelFact> {
+        KernelFact::ALL.into_iter().find(|fact| fact.term() == term)
+    }
+
+    /// The fact an id of the retired `stat('core/<term>')` spelling named.
+    /// Used only to refuse that spelling with the new term.
+    fn from_retired_field_id(field_id: &str) -> Option<KernelFact> {
+        field_id
+            .strip_prefix("core/")
+            .and_then(KernelFact::from_term)
+    }
+}
+
+/// `Op::ReadKernelFact`: reads one [`KernelFact`] (ADR-0175).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadKernelFact {
+    pub fact: KernelFact,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -625,6 +728,23 @@ pub fn dsl_reference() -> DslReference {
                     "`location` is not a number-read subject — `location.stat(...)` does not parse.",
                 ],
                 vec!["actor.stat('core/strength')"],
+            ),
+            dsl_operator(
+                "ReadKernelFact",
+                "predicate|outcome",
+                ValueType::Int,
+                vec![dsl_arg(
+                    "term",
+                    "world.tick|actor.dispatch_arg_quantity|actor.resolution_roll_modifier|target.distance_to_actor_mm|actor.distance_to_departed_mm|actor.distance_to_destination_mm|target.entity_id|target.session_id",
+                )],
+                vec![
+                    "Reads a value the kernel computes (ADR-0175). Each term has one subject; on another subject it does not parse.",
+                    "`world.tick` is the current world tick; `actor.dispatch_arg_quantity` the `quantity` argument of the dispatching action; `actor.resolution_roll_modifier` the composed roll modifier of the resolution (1 advantage, -1 disadvantage, 0 neither).",
+                    "`target.distance_to_actor_mm` is the actor-target distance in millimetres; `actor.distance_to_departed_mm` and `actor.distance_to_destination_mm` are a reacting actor's distances to the node a mover leaves and enters.",
+                    "`target.entity_id` and `target.session_id` name the condition holder a hook runs for.",
+                    "A fact the caller did not compute is missing, never zero: a predicate reading it is an unknown-field error. The old spelling `<subject>.stat('core/<term>')` is refused.",
+                ],
+                vec!["actor.dispatch_arg_quantity"],
             ),
             dsl_operator(
                 "ReadEffectiveInt",
@@ -1218,6 +1338,10 @@ pub enum Op {
     ApplyStatus(ApplyStatus),
     EmitTrace(EmitTrace),
     Arbitrate(Arbitrate),
+    /// ADR-0175: a value the kernel computes, read through its own term
+    /// (`world.tick`, `actor.dispatch_arg_quantity`, …). Appended last to keep
+    /// the variant order of stored trees.
+    ReadKernelFact(ReadKernelFact),
 }
 
 impl Op {
@@ -1246,6 +1370,7 @@ impl Op {
             Op::BoolLiteral(_)
             | Op::IntLiteral(_)
             | Op::TextLiteral(_)
+            | Op::ReadKernelFact(_)
             | Op::ImpliedByCount(_)
             | Op::ParticipantTagGroupCount(_)
             | Op::PeersNearTarget(_)
@@ -1285,6 +1410,7 @@ impl Op {
             Op::ReadBool(_) => "ReadBool",
             Op::ReadResourceMax(_) => "ReadResourceMax",
             Op::ReadResourceMin(_) => "ReadResourceMin",
+            Op::ReadKernelFact(_) => "ReadKernelFact",
             Op::HasCapability(_) => "HasCapability",
             Op::HasItem(_) => "HasItem",
             Op::HasNiche(_) => "HasNiche",
@@ -1375,6 +1501,7 @@ impl Op {
             | Op::ReadBool(_)
             | Op::ReadResourceMax(_)
             | Op::ReadResourceMin(_)
+            | Op::ReadKernelFact(_)
             | Op::HasCapability(_)
             | Op::HasItem(_)
             | Op::HasNiche(_)
@@ -1427,6 +1554,7 @@ impl Op {
             | Op::ReadBool(_)
             | Op::ReadResourceMax(_)
             | Op::ReadResourceMin(_)
+            | Op::ReadKernelFact(_)
             | Op::HasCapability(_)
             | Op::HasItem(_)
             | Op::HasNiche(_)
@@ -3538,15 +3666,28 @@ impl Parser<'_> {
                     }
                     None => (subject_ref, field),
                 };
-                let field = if subject_ref == SubjectRef::World && field == "tick" {
-                    WORLD_TICK_FIELD_ID.to_string()
-                } else {
-                    field
-                };
+                // ADR-0175: a kernel-computed fact is a term of its own, read
+                // on its one subject. A binding subject keeps its own fields.
+                if !matches!(subject_ref, SubjectRef::Binding(_)) {
+                    if let Some(fact) = KernelFact::from_term(&field) {
+                        if fact.subject() != subject_ref {
+                            return Err(ParseFailure::single(
+                                MF_DSL_KERNEL_FACT_SUBJECT,
+                                format!("`{field}` is a kernel fact read as `{}`", fact.source()),
+                                token.span,
+                            ));
+                        }
+                        return Ok(self.add_node(
+                            ValueType::Int,
+                            Op::ReadKernelFact(ReadKernelFact { fact }),
+                        ));
+                    }
+                }
                 if field == "stat" {
                     self.expect_simple(TokenKind::LParen, MF_DSL_EXPECTED_LPAREN, "expected `(`")?;
                     let stat = self.expect_string(MF_DSL_EXPECTED_STRING, "expected stat id")?;
                     self.expect_simple(TokenKind::RParen, MF_DSL_EXPECTED_RPAREN, "expected `)`")?;
+                    refuse_retired_kernel_fact_id(&stat, token.span)?;
                     Ok(self.add_node(
                         ValueType::Int,
                         Op::ReadInt(ReadField {
@@ -3562,6 +3703,7 @@ impl Parser<'_> {
                     self.expect_simple(TokenKind::LParen, MF_DSL_EXPECTED_LPAREN, "expected `(`")?;
                     let stat = self.expect_string(MF_DSL_EXPECTED_STRING, "expected stat id")?;
                     self.expect_simple(TokenKind::RParen, MF_DSL_EXPECTED_RPAREN, "expected `)`")?;
+                    refuse_retired_kernel_fact_id(&stat, token.span)?;
                     Ok(self.add_node(
                         ValueType::Int,
                         Op::ReadEffectiveInt(ReadField {
@@ -4000,6 +4142,22 @@ fn dice_sides_from_ident(ident: &str) -> Option<u32> {
     (sides != 0).then_some(sides)
 }
 
+/// ADR-0175: the `stat('core/<term>')` spelling of a kernel fact is refused
+/// and the diagnostic names the term that replaces it.
+fn refuse_retired_kernel_fact_id(field_id: &str, span: SourceSpan) -> Result<(), ParseFailure> {
+    match KernelFact::from_retired_field_id(field_id) {
+        Some(fact) => Err(ParseFailure::single(
+            MF_DSL_KERNEL_FACT_SPELLING,
+            format!(
+                "`{field_id}` is a kernel fact and has no field id; write `{}`",
+                fact.source()
+            ),
+            span,
+        )),
+        None => Ok(()),
+    }
+}
+
 fn subject_from_ident(ident: &str) -> Result<SubjectRef, &'static str> {
     match ident {
         "actor" => Ok(SubjectRef::Actor),
@@ -4284,6 +4442,9 @@ mod tests {
             Op::OccupantsAt(OccupantsAt {
                 scope: "to_node".to_owned(),
                 excluding_condition_definition_id: Some("srd/condition/dead".to_owned()),
+            }),
+            Op::ReadKernelFact(ReadKernelFact {
+                fact: KernelFact::Tick,
             }),
             Op::ChannelPool(ChannelPool {
                 channel_id: "core/action_class/primary".to_owned(),

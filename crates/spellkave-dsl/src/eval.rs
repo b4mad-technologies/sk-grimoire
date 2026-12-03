@@ -6,8 +6,8 @@ use serde::Serialize;
 
 use crate::{
     validate_expression_for_insert, ArithmeticOp, CompareOp, Dice, EvaluationRng, EventRef,
-    Expression, ExpressionKind, Node, NodeId, Op, SourceSpan, SubjectRef, ValidationError,
-    ValueType,
+    Expression, ExpressionKind, KernelFact, Node, NodeId, Op, SourceSpan, SubjectRef,
+    ValidationError, ValueType,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,6 +149,14 @@ pub enum RollModifier {
     Disadvantage,
 }
 
+/// ADR-0175: the value of one [`KernelFact`], pushed by the kernel. Read only
+/// by `Op::ReadKernelFact`; an authored field can never answer it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KernelFactValue {
+    pub fact: KernelFact,
+    pub value: i64,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ComposedRollBias {
     pub flat_bonus: i64,
@@ -214,6 +222,27 @@ pub struct EvaluationContext {
     /// `Roll` (single-die only), `RollUnder`, and `RollTable Int` eval arms
     /// to apply §5.19 composition output to the predicate roll.
     pub roll_modifier_bias: Option<ComposedRollBias>,
+    /// ADR-0175: kernel-computed facts, read by `Op::ReadKernelFact`. A fact
+    /// the caller did not push reads as `EvaluationError::UnknownField`
+    /// (ADR-0035 D-4 absent-not-zero). Set them with
+    /// [`EvaluationContext::set_kernel_fact`].
+    pub kernel_facts: Vec<KernelFactValue>,
+}
+
+impl EvaluationContext {
+    /// Set the value of a kernel fact, replacing an earlier value.
+    pub fn set_kernel_fact(&mut self, fact: KernelFact, value: i64) {
+        self.kernel_facts.retain(|entry| entry.fact != fact);
+        self.kernel_facts.push(KernelFactValue { fact, value });
+    }
+
+    /// The value of a kernel fact, if the caller pushed one.
+    pub fn kernel_fact(&self, fact: KernelFact) -> Option<i64> {
+        self.kernel_facts
+            .iter()
+            .find(|entry| entry.fact == fact)
+            .map(|entry| entry.value)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1169,6 +1198,14 @@ impl<R: EvaluationRng> EvaluationState<'_, R> {
                         field_id: op.field_id.clone(),
                     })
             }
+            Op::ReadKernelFact(op) => self
+                .facts
+                .kernel_fact(op.fact)
+                .map(RuntimeValue::Int)
+                .ok_or_else(|| EvaluationError::UnknownField {
+                    subject: op.fact.subject(),
+                    field_id: op.fact.term().to_string(),
+                }),
             Op::ReadResourceMax(op) => {
                 if let Some(value) = self.lexical_binding_value(&op.subject) {
                     return Ok(value);
@@ -2459,9 +2496,10 @@ mod tests {
     // `DslSource`; the 35th arm is sk-ct8.4 / finding #86's `ChannelPool`;
     // the 36th and 37th arms are sk-ct8.2 (#30)'s per-entity resource bound
     // reads `ReadResourceMax`/`ReadResourceMin`; the 38th is ADR-0105's
-    // `PeersNearTarget`; the 39th is ADR-0134 D-3's `OccupantsAt`.
+    // `PeersNearTarget`; the 39th is ADR-0134 D-3's `OccupantsAt`; the 40th is
+    // ADR-0175's `ReadKernelFact`.
     #[test]
-    fn k_op_arm_set_pinned_at_39_with_peers_near_target_and_occupants_at() {
+    fn k_op_arm_set_pinned_at_40_with_read_kernel_fact() {
         fn discriminant(op: &Op) -> u32 {
             match op {
                 Op::BoolLiteral(_) => 1,
@@ -2503,6 +2541,7 @@ mod tests {
                 Op::ReadResourceMin(_) => 37,
                 Op::PeersNearTarget(_) => 38,
                 Op::OccupantsAt(_) => 39,
+                Op::ReadKernelFact(_) => 40,
             }
         }
         assert_eq!(
@@ -2594,7 +2633,15 @@ mod tests {
                 excluding_condition_definition_id: Some("srd/condition/dead".into()),
             })),
             39,
-            "Op arm-set now 39; OccupantsAt is the 39th arm"
+            "OccupantsAt keeps discriminant 39"
+        );
+        // ADR-0175 added the 40th arm: ReadKernelFact.
+        assert_eq!(
+            discriminant(&Op::ReadKernelFact(crate::ReadKernelFact {
+                fact: KernelFact::Tick,
+            })),
+            40,
+            "Op arm-set now 40; ReadKernelFact is the 40th arm"
         );
     }
 
@@ -4291,11 +4338,12 @@ mod tests {
         );
     }
 
-    // Distance in millimeters uses the ordinary target.stat fact lookup.
+    // Distance in millimeters is the kernel fact term
+    // `target.distance_to_actor_mm` (ADR-0175).
 
     #[test]
     fn distance_stat_reads_the_actor_target_distance_fact_and_errors_when_absent() {
-        let expr = parse(r#"target.stat("core/distance_to_actor_mm") <= 1524"#);
+        let expr = parse("target.distance_to_actor_mm <= 1524");
         let mut rng = DeterministicRng::new(vec![]);
 
         // Absent (ADR-0035 D-4: cross-graph/incomparable/unresolvable metric
@@ -4314,9 +4362,8 @@ mod tests {
         // orthogonal-adjacent is exactly the gate; diagonal-adjacent
         // (~2155 mm) is just beyond it.
         let orthogonal_adjacent = EvaluationContext {
-            int_fields: vec![SubjectIntFact {
-                subject: SubjectRef::Target,
-                field_id: "core/distance_to_actor_mm".into(),
+            kernel_facts: vec![KernelFactValue {
+                fact: KernelFact::DistanceToActorMm,
                 value: 1524,
             }],
             ..EvaluationContext::default()
@@ -4333,9 +4380,8 @@ mod tests {
         );
 
         let diagonal_adjacent = EvaluationContext {
-            int_fields: vec![SubjectIntFact {
-                subject: SubjectRef::Target,
-                field_id: "core/distance_to_actor_mm".into(),
+            kernel_facts: vec![KernelFactValue {
+                fact: KernelFact::DistanceToActorMm,
                 value: 2155,
             }],
             ..EvaluationContext::default()
@@ -4362,13 +4408,12 @@ mod tests {
         // "satisfied without drawing" treatment. Mirrors the existing
         // `offer_eval_satisfies_stochastic_comparison_but_still_gates_deterministic_conjunct`
         // shape with a distance gate in place of the capability gate.
-        let expr = parse(r#"target.stat("core/distance_to_actor_mm") <= 1524 && d20 + 5 >= 25"#);
+        let expr = parse("target.distance_to_actor_mm <= 1524 && d20 + 5 >= 25");
         let limits = EvaluationLimits::for_expression(&expr);
 
         let within_range = EvaluationContext {
-            int_fields: vec![SubjectIntFact {
-                subject: SubjectRef::Target,
-                field_id: "core/distance_to_actor_mm".into(),
+            kernel_facts: vec![KernelFactValue {
+                fact: KernelFact::DistanceToActorMm,
                 value: 1524,
             }],
             ..EvaluationContext::default()
@@ -4381,9 +4426,8 @@ mod tests {
         );
 
         let out_of_range = EvaluationContext {
-            int_fields: vec![SubjectIntFact {
-                subject: SubjectRef::Target,
-                field_id: "core/distance_to_actor_mm".into(),
+            kernel_facts: vec![KernelFactValue {
+                fact: KernelFact::DistanceToActorMm,
                 value: 2155,
             }],
             ..EvaluationContext::default()

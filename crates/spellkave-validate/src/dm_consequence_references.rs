@@ -203,7 +203,7 @@ pub fn validate_consequence_references(
                 "TargetActor",
                 &sheet.state_id,
                 format!(
-                    "actor.stat('core/dispatch_arg_quantity') - target.stat('{}')",
+                    "actor.dispatch_arg_quantity - target.stat('{}')",
                     sheet.state_id
                 ),
             )],

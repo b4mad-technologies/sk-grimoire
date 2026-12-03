@@ -1838,20 +1838,6 @@ fn is_event_template_id_read(op: &Op) -> bool {
     )
 }
 
-/// Kernel-projected Int facts that `stat`/`effective` may read without an
-/// authored catalog row (the kernel pushes them; they are reserved ids).
-const KERNEL_PROJECTED_INT_FIELDS: &[&str] = &[
-    spellkave_dsl::WORLD_TICK_FIELD_ID,
-    "core/distance_to_actor_mm",
-    "core/distance_to_departed_mm",
-    "core/distance_to_destination_mm",
-    "core/dispatch_arg_quantity",
-    "core/session_id",
-    "core/entity_id",
-    "core/is_exposed",
-    "core/resolution_roll_modifier",
-];
-
 fn formula_stat_subject_is_catalogued(subject: &SubjectRef) -> bool {
     matches!(
         subject,
@@ -1915,7 +1901,9 @@ fn check_formula_field_ref(
     diags: &mut Vec<Diagnostic>,
 ) {
     let field_id = field_id.trim();
-    if field_id.is_empty() || KERNEL_PROJECTED_INT_FIELDS.contains(&field_id) {
+    // ADR-0175: kernel-computed facts are `Op::ReadKernelFact` terms and
+    // never reach this check as a field id.
+    if field_id.is_empty() {
         return;
     }
     let resolved = if resource_only {

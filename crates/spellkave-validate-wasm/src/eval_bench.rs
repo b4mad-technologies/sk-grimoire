@@ -228,6 +228,7 @@ pub fn build_evaluation_context(
     let mut channel_pools = Vec::<ChannelPoolFact>::new();
     let mut event_kind: Option<String> = None;
     let mut roll_modifier_bias: Option<ComposedRollBias> = None;
+    let mut kernel_facts = Vec::<spellkave_dsl::KernelFactValue>::new();
 
     // Seed manifest roll tables
     for entry in manifest_roll_tables {
@@ -583,6 +584,32 @@ pub fn build_evaluation_context(
                     });
                 }
             }
+            "kernel" => {
+                // ADR-0175: kernel-computed facts, keyed by their term, e.g.
+                // `{ "world.tick": 100, "actor.dispatch_arg_quantity": 2 }`.
+                let map = val
+                    .as_object()
+                    .ok_or_else(|| AuthorFactsError::InvalidFactValue {
+                        message: "kernel must be an object".to_string(),
+                    })?;
+                for (term, k_val) in map {
+                    let fact = spellkave_dsl::KernelFact::ALL
+                        .into_iter()
+                        .find(|fact| fact.source() == *term)
+                        .ok_or_else(|| AuthorFactsError::InvalidFactValue {
+                            message: format!("kernel.{term} is not a kernel fact term"),
+                        })?;
+                    let value =
+                        k_val
+                            .as_i64()
+                            .ok_or_else(|| AuthorFactsError::InvalidFactValue {
+                                message: format!("kernel.{term} must be an integer"),
+                            })?;
+                    kernel_facts
+                        .retain(|entry: &spellkave_dsl::KernelFactValue| entry.fact != fact);
+                    kernel_facts.push(spellkave_dsl::KernelFactValue { fact, value });
+                }
+            }
             "channel_pools" => {
                 let map = val
                     .as_object()
@@ -900,6 +927,7 @@ pub fn build_evaluation_context(
         channel_pools,
         event_kind,
         roll_modifier_bias,
+        kernel_facts,
     })
 }
 
@@ -1546,6 +1574,7 @@ mod tests {
             "location": { "tag": ["outdoor"] },
             "session": { "tag": ["combat"] },
             "world": { "stat": { "tick": 100 } },
+            "kernel": { "world.tick": 42 },
             "actor.wielded_item": { "stat": { "reach": 5 } },
             "actor.equipped_item:main_hand": { "stat": { "bonus": 2 } },
             "binding:party": { "text": { "leader": "gandalf" } },
@@ -1591,6 +1620,7 @@ mod tests {
             && f.field_id == "leader"
             && f.value == "gandalf"));
         assert_eq!(ctx.event_kind.as_deref(), Some("attack"));
+        assert_eq!(ctx.kernel_fact(spellkave_dsl::KernelFact::Tick), Some(42));
         assert!(ctx.int_fields.iter().any(|f| matches!(&f.subject, SubjectRef::Event(EventRef::Detail { field_id }) if field_id == "dmg") && f.value == 8));
     }
 

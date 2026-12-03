@@ -51,8 +51,9 @@ max(0, actor.stat("core/strength") - target.armor) >= 1"#;
 fn parses_world_tick_read() {
     let parsed = parse_predicate("world.tick >= 0").expect("world.tick should parse");
     let canonical = parsed.canonical_json().expect("canonical json");
-    assert!(canonical.contains("core/tick"));
-    assert!(canonical.contains("\"World\""));
+    assert!(canonical.contains("ReadKernelFact"));
+    assert!(canonical.contains("\"Tick\""));
+    assert!(!canonical.contains("core/tick"));
 }
 
 #[test]
@@ -61,7 +62,7 @@ fn parses_world_tick_arithmetic_expression() {
     let parsed = parse_predicate(source).expect("world tick arithmetic should parse");
     let canonical = parsed.canonical_json().expect("canonical json");
     assert!(canonical.contains("\"Sub\""));
-    assert!(canonical.contains("core/tick"));
+    assert!(canonical.contains("\"Tick\""));
     assert!(canonical.contains("last_rest_at_tick"));
 }
 

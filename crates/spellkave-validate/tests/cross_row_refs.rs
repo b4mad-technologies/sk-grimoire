@@ -3948,18 +3948,18 @@ fn formula_unresolved_stat_in_delta_source_is_fatal() {
 }
 
 #[test]
-fn formula_kernel_projected_stat_is_not_required_in_catalog() {
+fn formula_kernel_fact_term_is_not_required_in_catalog() {
     let mut m = srd_manifest();
     m.entity_definition_item_dsl_source
         .push(EntityDefinitionItemDslSourceRow {
             entity_def_id: "srd/weapon/battleaxe".to_owned(),
             slot: "srd/damage".to_owned(),
-            source: "actor.stat('core/dispatch_arg_quantity')".to_owned(),
+            source: "actor.dispatch_arg_quantity".to_owned(),
             bundle_id: "srd".to_owned(),
         });
     assert!(
         codes_for(&validate_manifest(&m), MF_VAL_DSL_FORMULA_STAT_REF).is_empty(),
-        "kernel-projected facts must not require a catalog row"
+        "a kernel fact term (ADR-0175) must not require a catalog row"
     );
 }
 

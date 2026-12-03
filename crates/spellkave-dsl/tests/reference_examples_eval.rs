@@ -84,6 +84,12 @@ fn no_draws() -> DeterministicRng {
 /// is traceable to the same handful of authored facts, per design D5's
 /// "shared minimal fact contexts" directive.
 fn base_context() -> EvaluationContext {
+    let mut context = base_context_without_kernel_facts();
+    context.set_kernel_fact(spellkave_dsl::KernelFact::DispatchArgQuantity, 3);
+    context
+}
+
+fn base_context_without_kernel_facts() -> EvaluationContext {
     EvaluationContext {
         bool_fields: vec![SubjectBoolFact {
             subject: SubjectRef::Target,
@@ -366,6 +372,15 @@ fn documented_expectations() -> Vec<(&'static str, &'static str, DslExampleExpec
                 context: base_context,
                 rng: no_draws,
                 expect: 0,
+            },
+        ),
+        (
+            "ReadKernelFact",
+            "actor.dispatch_arg_quantity",
+            DslExampleExpect::Int {
+                context: base_context,
+                rng: no_draws,
+                expect: 3,
             },
         ),
         (
