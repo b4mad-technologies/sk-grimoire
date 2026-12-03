@@ -427,6 +427,7 @@ bundle_id = "mech_failure_recovery"
 description = "Any co-located target in this fast-lane arena."
 display_name = "Strikeable target (fast-lane)"
 niche_id = "mech_failure_recovery/niche/strikeable_target"
+provider = "place"
 predicate_source = 'target.state("core/grounded") == true'
 
 [[niche_definitions]]

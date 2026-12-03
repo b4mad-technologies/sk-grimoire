@@ -4489,6 +4489,8 @@ fn validate_place_niche_attachment_coverage(manifest: &Manifest, diags: &mut Vec
     let requires_spatial_attachment = |niche_id: &str| -> bool {
         match provider_by_niche.get(niche_id) {
             Some(provider) => {
+                // An empty provider is refused by the server; treat it as
+                // fail-closed here, like a missing row.
                 let provider = provider.trim();
                 provider.is_empty() || provider == "place"
             }

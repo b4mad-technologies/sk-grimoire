@@ -1465,10 +1465,9 @@ pub struct NicheDefinitionRow {
     /// Added in Brief 11 D2 to replace `target_kind` pre-categorisation.
     #[serde(default)]
     pub predicate_source: String,
-    /// actor-carried-verbs D1/D2 (canon-warden amendment): FK into
-    /// `niche_provider_definition.provider_id` — WHO provides this niche
-    /// (`place` | `entity` | `actor`). Empty resolves to `place`, preserving
-    /// today's place-attachment-gated behaviour for every pre-existing niche.
+    /// WHO provides this niche: `place` | `entity` | `actor`, the wire strings
+    /// of a closed kernel type of the world server. There is no default: the
+    /// server refuses an empty or unknown provider.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub provider: String,
 }

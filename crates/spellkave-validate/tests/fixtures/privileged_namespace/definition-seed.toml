@@ -240,6 +240,7 @@ default_visibility = "public"
 
 [[niche_definitions]]
 niche_id = "role_capability_write_gate/markable"
+provider = "place"
 bundle_id = "role_capability_write_gate"
 display_name = "DM Markable"
 description = "Targets that can be marked by the authored DM write-gate action."

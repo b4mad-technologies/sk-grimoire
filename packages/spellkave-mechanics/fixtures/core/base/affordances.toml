@@ -1414,6 +1414,7 @@ bundle_id = "core"
 description = "Entity tagged as a core item and currently grounded."
 display_name = "Core Item"
 niche_id = "core/item"
+provider = "place"
 predicate_source = 'target.has_niche("core.item") && target.state("core/grounded") == true'
 
 [[niche_definitions]]
@@ -1421,6 +1422,7 @@ bundle_id = "core"
 description = "Entity tagged as a core item and currently owned."
 display_name = "Core Owned Item"
 niche_id = "core/owned_item"
+provider = "place"
 predicate_source = 'target.has_niche("core.item") && target.state("core/owned") == true'
 
 [[niche_definitions]]
@@ -1428,6 +1430,7 @@ bundle_id = "core"
 description = "The core torch item definition."
 display_name = "Core Torch"
 niche_id = "core/item/torch"
+provider = "place"
 predicate_source = 'target.has_niche("core.item.torch")'
 
 [[niche_definitions]]
@@ -1435,6 +1438,7 @@ bundle_id = "core"
 description = "Pick up an item from the current place node."
 display_name = "Pick Up Item"
 niche_id = "core/pickup"
+provider = "place"
 predicate_source = ""
 
 [[niche_definitions]]
@@ -1442,6 +1446,7 @@ bundle_id = "core"
 description = "Inspect an item or local point of interest."
 display_name = "Inspect Item"
 niche_id = "core/inspect"
+provider = "place"
 predicate_source = 'target.state("core/owned") == true'
 
 [[niche_definitions]]
@@ -1449,6 +1454,7 @@ bundle_id = "core"
 description = "Drop an inventory item at the current place node."
 display_name = "Drop Item"
 niche_id = "core/drop"
+provider = "place"
 predicate_source = 'target.state("core/owned") == true'
 
 [[niche_definitions]]
@@ -1456,6 +1462,7 @@ bundle_id = "core"
 description = "A bounded perception query against a visible place node."
 display_name = "Perception Query"
 niche_id = "core/sense_query"
+provider = "place"
 predicate_source = ""
 
 [[niche_definitions]]
@@ -1463,6 +1470,7 @@ bundle_id = "core"
 description = "A deterministic first communication primitive."
 display_name = "Communication"
 niche_id = "core/social_communication"
+provider = "place"
 predicate_source = 'target.state("core/grounded") == true'
 
 [[niche_definitions]]
@@ -1470,6 +1478,7 @@ bundle_id = "core"
 description = "A place edge that may be traversed by a walking entity."
 display_name = "Traversable Edge"
 niche_id = "core/traversable_edge"
+provider = "place"
 predicate_source = ""
 
 [[niche_definitions]]
@@ -1477,6 +1486,7 @@ bundle_id = "core"
 description = "A place where authored loot demos may spawn items. Attachment-only: no membership predicate, membership comes solely from spatial_niche_attachments."
 display_name = "Loot Site"
 niche_id = "core/loot_site"
+provider = "place"
 predicate_source = ""
 
 [[niche_definitions]]
@@ -1484,6 +1494,7 @@ bundle_id = "core"
 description = "Drink from a grounded consumable item."
 display_name = "Drink From Item"
 niche_id = "core/drink"
+provider = "place"
 predicate_source = ""
 
 [[niche_definitions]]
@@ -1491,6 +1502,7 @@ bundle_id = "core"
 description = "An authored place where an actor may leave a generic mark."
 display_name = "Mark Surface"
 niche_id = "core/mark_surface"
+provider = "place"
 predicate_source = ""
 
 [[outcome_template_tag]]

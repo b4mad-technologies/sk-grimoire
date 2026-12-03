@@ -137,6 +137,7 @@ bundle_id = "seal_lab"
 description = "Ordinary door interaction"
 display_name = "Door"
 niche_id = "seal_lab/door_niche"
+provider = "place"
 predicate_source = ""
 
 [[outcome_templates]]
