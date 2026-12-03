@@ -143,6 +143,13 @@ pub const MF_VAL_COMBAT_GRID_BLUEPRINT_STACKED_OCCUPANCY: &str = "MF-VAL-333";
 /// per-candidate evaluation context backs with data
 /// ([`turn_eligibility_admits`]). Every failure is Fatal.
 pub const MF_VAL_SESSION_DEF_TURN_ELIGIBILITY: &str = "MF-VAL-334";
+/// A nonblank `session_definition.participants_pred` must compile the way
+/// MF-VAL-334 compiles `turn_eligibility_pred`: a Bool predicate (macros
+/// expanded) over actor-subject facts only ([`turn_eligibility_admits`]).
+/// The world server evaluates it per participant at session open and fails
+/// closed, so a predicate that does not compile would refuse every open of
+/// its definition. Every failure is Fatal.
+pub const MF_VAL_SESSION_DEF_PARTICIPANTS: &str = "MF-VAL-392";
 
 /// Validate the action-economy authoring sections. Slice A landed the
 /// `economy_channel_definitions` + `turn_scheduler` sections; slice C adds the
@@ -153,6 +160,7 @@ pub fn validate_action_economy(manifest: &Manifest, diags: &mut Vec<Diagnostic>)
     validate_turn_scheduler(manifest, &macros, diags);
     validate_session_definitions(manifest, diags);
     validate_session_turn_eligibility(manifest, &macros, diags);
+    validate_session_participants(manifest, &macros, diags);
     validate_combat_grid_blueprints(manifest, diags);
     validate_affordance_template_action_economy(manifest, diags);
     validate_boundary_fireability(manifest, diags);
@@ -1244,6 +1252,44 @@ fn validate_session_turn_eligibility(
                 hint: Some(
                     "write a Bool predicate over the candidate as `actor` only, e.g. \
                      \"actor.status('<condition_id>') == false\" or a Bool macro"
+                        .to_owned(),
+                ),
+                details: Some(serde_json::json!({ "session_def_id": row.session_def_id })),
+            });
+        }
+    }
+}
+
+/// MF-VAL-392: a nonblank `participants_pred` compiles through
+/// [`compile_turn_eligibility`], the compiler the world server uses for it
+/// at session open.
+fn validate_session_participants(
+    manifest: &Manifest,
+    macros: &[spellkave_dsl::DslMacroDefinition],
+    diags: &mut Vec<Diagnostic>,
+) {
+    for row in &manifest.session_definitions {
+        let source = row.participants_pred.trim();
+        if source.is_empty() {
+            continue;
+        }
+        if let Err(reason) = compile_turn_eligibility(source, macros) {
+            diags.push(Diagnostic {
+                code: MF_VAL_SESSION_DEF_PARTICIPANTS.to_owned(),
+                severity: Severity::Fatal,
+                message: format!(
+                    "session_definition '{}' participants_pred '{}': {reason}",
+                    row.session_def_id, row.participants_pred
+                ),
+                path: format!(
+                    "session_definitions[{}].participants_pred",
+                    row.session_def_id
+                ),
+                span: None,
+                hint: Some(
+                    "write a Bool predicate over the participant as `actor` only, e.g. \
+                     \"actor.has_capability('<capability_id>')\", or leave it blank to \
+                     admit every participant"
                         .to_owned(),
                 ),
                 details: Some(serde_json::json!({ "session_def_id": row.session_def_id })),
@@ -2428,6 +2474,69 @@ mod tests {
                 diags[0].message.contains("only actor-subject facts"),
                 "{pred:?} must be refused by the allow-list: {}",
                 diags[0].message
+            );
+        }
+    }
+
+    fn participants_diags(pred: &str) -> Vec<Diagnostic> {
+        let mut m = Manifest {
+            bundles: vec![bundle("srd", &[])],
+            dsl_macro_definitions: vec![spellkave_schema::DslMacroDefinitionRow {
+                macro_id: "srd/may-join".to_owned(),
+                bundle_id: "srd".to_owned(),
+                return_type: spellkave_dsl::ValueType::Bool,
+                parameters: Vec::new(),
+                body_source: "actor.status('srd/condition/dead') == false".to_owned(),
+                description: String::new(),
+            }],
+            ..Manifest::default()
+        };
+        let mut row = session_definition("srd/session/combat", "srd", "");
+        row.participants_pred = pred.to_owned();
+        m.session_definitions = vec![row];
+        let mut diags = Vec::new();
+        validate_action_economy(&m, &mut diags);
+        diags
+            .into_iter()
+            .filter(|d| d.code == MF_VAL_SESSION_DEF_PARTICIPANTS)
+            .collect()
+    }
+
+    #[test]
+    fn participants_pred_admits_blank_and_actor_subject_predicates() {
+        for pred in [
+            "",
+            "   ",
+            "actor.has_capability('frontier.despawn')",
+            "macro('srd/may-join')",
+            "actor.stat('srd/hp') > 0 && actor.has_tag('srd/creature')",
+        ] {
+            let diags = participants_diags(pred);
+            assert!(diags.is_empty(), "{pred:?} should pass: {diags:?}");
+        }
+    }
+
+    /// A non-DSL handle, a target read, a non-Bool expression, dice and an
+    /// unknown macro are Fatal MF-VAL-392.
+    #[test]
+    fn participants_pred_refuses_what_the_server_cannot_evaluate() {
+        for pred in [
+            "core/single_actor",
+            "target.status('srd/condition/dead') == false",
+            "actor.stat('srd/hp')",
+            "d20 > 10",
+            "macro('srd/unknown')",
+        ] {
+            let diags = participants_diags(pred);
+            assert_eq!(
+                codes(&diags),
+                vec![MF_VAL_SESSION_DEF_PARTICIPANTS],
+                "{pred:?} should be refused"
+            );
+            assert_eq!(diags[0].severity, Severity::Fatal);
+            assert_eq!(
+                diags[0].path,
+                "session_definitions[srd/session/combat].participants_pred"
             );
         }
     }
