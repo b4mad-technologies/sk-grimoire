@@ -194,6 +194,7 @@ pub const MANIFEST_DIAGNOSTIC_CODES: &[&str] = &[
     crate::refs::MF_VAL_ACTOR_EQUIP_SLOT_COMPATIBILITY,
     crate::affordance_selection::MF_VAL_DUPLICATE_NICHE_OUTCOME_TEMPLATE,
     crate::refs::MF_VAL_PLACE_NICHE_ATTACHMENT,
+    crate::refs::MF_VAL_NICHE_PROVIDER,
     crate::refs::MF_VAL_DSL_FORMULA_STAT_REF,
     crate::metadata_attachments::MF_VAL_METADATA_TARGET_KIND,
     crate::metadata_attachments::MF_VAL_METADATA_AUDIENCE_SHAPE,
