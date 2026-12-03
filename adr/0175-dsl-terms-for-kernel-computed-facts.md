@@ -1,8 +1,8 @@
 # ADR-0175: DSL terms for kernel-computed facts
 
-**Status:** Proposed
+**Status:** Active
 **Date:** 2026-12-03
-**Author:** Marcel Hild (decision), Claude (record)
+**Author:** Marcel Hild (decision, 2026-12-03, as ADR-0174 D-3.1), Claude (record)
 **GitHub Issue:** none — tracked as bead `sk-jay0.7.405.14.102.5` (parent `sk-jay0.7.405.14.102`)
 **Implements:** [ADR-0174](https://github.com/b4mad-technologies/sk-server/blob/main/adr/0174-world-server-ships-no-content.md) D-3.1 (sk-server)
 

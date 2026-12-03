@@ -20,4 +20,4 @@ access to that repository.
 | [0024](0024-multi-runtime-validator-contract.md) | Multi-Runtime Validator Contract | Active |
 | [0087](0087-authoring-ops-rust-crate-strangler-migration.md) | Authoring Ops Move to Rust via Incremental Strangler — `spellkave-authoring` Crate | Active |
 | [0131](0131-dsl-crate-is-the-language-definition.md) | `crates/spellkave-dsl` is the single DSL definition | Proposed |
-| [0175](0175-dsl-terms-for-kernel-computed-facts.md) | DSL terms for kernel-computed facts | Proposed |
+| [0175](0175-dsl-terms-for-kernel-computed-facts.md) | DSL terms for kernel-computed facts | Active |
