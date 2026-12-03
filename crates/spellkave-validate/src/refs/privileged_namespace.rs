@@ -441,16 +441,17 @@ mod tests {
     }
 
     #[test]
-    fn explicit_grants_use_closure_or_bootstrap_but_never_unknown_ids() {
+    fn explicit_grants_use_the_closure_but_never_unknown_ids() {
         let mut manifest = fixture();
         assert!(!crate::validate_manifest(&manifest)
             .iter()
             .any(|diag| diag.code == MF_VAL_ACTOR_CAPABILITY_REF));
+        // sk-server ADR-0174: no bootstrap capability catalog; a reserved id
+        // resolves only against a visible definition.
         manifest.actor_capabilities[0].capability_id = "frontier.pace_time".into();
-        assert!(!crate::validate_manifest(&manifest)
+        assert!(crate::validate_manifest(&manifest)
             .iter()
-            .any(|diag| diag.code == MF_VAL_ACTOR_CAPABILITY_REF
-                || diag.code == MF_VAL_PRIVILEGED_CAPABILITY_PLACEMENT));
+            .any(|diag| diag.code == MF_VAL_ACTOR_CAPABILITY_REF));
         manifest.actor_capabilities[0].capability_id = "frontier.unknown".into();
         assert!(crate::validate_manifest(&manifest)
             .iter()

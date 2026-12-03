@@ -33,10 +33,13 @@ fn core_bootstrap_stays_inline_parseable_and_filesystem_free_for_wasm() {
         parsed.manifest.bundles.is_empty(),
         "spatial bootstrap owns the core bundle row; manifest bootstrap adds vocabulary only"
     );
-    assert!(parsed.manifest.capability_definitions.len() >= 3);
+    // sk-server ADR-0174: the bootstrap is the kernel remnant only; the
+    // capability catalog and the roles are content of the core fixture.
+    assert!(parsed.manifest.capability_definitions.is_empty());
+    assert!(parsed.manifest.role_definitions.is_empty());
     assert!(parsed
         .manifest
-        .capability_definitions
+        .condition_definitions
         .iter()
         .all(|row| row.bundle_id == "core"));
     assert!(bootstrap.contains("#:schema https://spellkave.dev/schema/world-manifest-1.0.0.json"));

@@ -1431,16 +1431,6 @@ pub struct PromptDefinitionRow {
     pub accepts_global_storm: bool,
 }
 
-/// The three `distance_metric_definition` rows the `core` bundle seeds
-/// (ADR-0134 D-1). The offline validator treats them as always visible when
-/// it resolves `combat_grid_blueprints.distance_metric_id`; the server seed
-/// list (`spatial::distance_metric::CORE_DISTANCE_METRICS`) pins equality.
-pub const CORE_DISTANCE_METRIC_IDS: &[&str] = &[
-    "core/metric/euclidean",
-    "core/metric/chebyshev",
-    "core/metric/manhattan",
-];
-
 /// ADR-0134 D-1 — one authored distance metric. `metric_shape` names the
 /// closed kernel formula (`Euclidean` | `Chebyshev` | `Manhattan`); the
 /// commit path and validator reject any other value.

@@ -1,5 +1,5 @@
 //! A create-only trace delta can refer to a node adopted without an upsert.
-use spellkave_schema::{Manifest, PlaceNodeTraceRow};
+use spellkave_schema::{Manifest, PlaceNodeTraceRow, TraceKindDefinitionRow};
 use spellkave_validate::{validate_manifest_with_existing_nodes, Severity};
 use std::collections::BTreeSet;
 
@@ -7,7 +7,15 @@ fn delta() -> Manifest {
     Manifest {
         place_node_traces: vec![PlaceNodeTraceRow {
             node_id: "adventure/entrance".into(),
-            trace_kind_id: "scrape_marks".into(),
+            trace_kind_id: "adventure/scrape_marks".into(),
+        }],
+        trace_kind_definitions: vec![TraceKindDefinitionRow {
+            kind_id: "adventure/scrape_marks".into(),
+            bundle_id: "adventure".into(),
+            location_kinds: "place_node".into(),
+            schema_json: String::new(),
+            description: "Marks.".into(),
+            perceptible_for_ticks: None,
         }],
         ..Manifest::default()
     }
