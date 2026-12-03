@@ -367,6 +367,14 @@ pub const MF_VAL_PLACE_NICHE_ATTACHMENT: &str = "MF-VAL-328";
 pub const MF_VAL_NICHE_PROVIDER: &str = "MF-VAL-392";
 /// The wire strings of the world server's closed niche provider type.
 pub const NICHE_PROVIDERS: [&str; 3] = ["place", "entity", "actor"];
+/// An `area_shape_definitions.geometry` must be one of [`AREA_GEOMETRIES`],
+/// the wire strings of the world server's closed area geometry. → **Fatal**.
+pub const MF_VAL_AREA_SHAPE_GEOMETRY: &str = "MF-VAL-393";
+/// The wire strings of the world server's closed area geometry.
+pub const AREA_GEOMETRIES: [&str; 5] = ["Sphere", "Cone", "Line", "Cube", "NodeBall"];
+/// A `coordinate_kind_definitions.encoding` must be the wire string of a
+/// `spellkave_dsl::TileEncoding`. → **Fatal**.
+pub const MF_VAL_COORDINATE_KIND_ENCODING: &str = "MF-VAL-394";
 /// Class 13 — an `srd.weapon`-tagged `entity_definition` SHOULD carry an
 /// `entity_definition_item_dsl_source` row with slot `srd/damage` (#1258,
 /// repointed sk-hml / #2184 after sk-84i.2 retired the roll-table
@@ -754,6 +762,7 @@ pub fn validate_cross_row_refs_for_apply(
     validate_id_bundle_namespace(applying_manifest, diags);
     validate_place_niche_attachment_coverage(manifest, diags);
     validate_niche_providers(manifest, diags);
+    validate_closed_shape_columns(manifest, diags);
 }
 
 /// Every `niche_definitions` row names one of [`NICHE_PROVIDERS`]. See
@@ -771,6 +780,37 @@ fn validate_niche_providers(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
                 row.niche_id, row.provider
             ),
         ));
+    }
+}
+
+/// Every `area_shape_definitions.geometry` and
+/// `coordinate_kind_definitions.encoding` names a variant of the world
+/// server's closed type. See [`MF_VAL_AREA_SHAPE_GEOMETRY`] and
+/// [`MF_VAL_COORDINATE_KIND_ENCODING`].
+fn validate_closed_shape_columns(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
+    for row in &manifest.area_shape_definitions {
+        if !AREA_GEOMETRIES.contains(&row.geometry.as_str()) {
+            diags.push(diag_fatal(
+                MF_VAL_AREA_SHAPE_GEOMETRY,
+                "area_shape_definitions.geometry",
+                format!(
+                    "area_shape_definition '{}': geometry '{}' is not one of Sphere, Cone, Line, Cube, NodeBall",
+                    row.shape_id, row.geometry
+                ),
+            ));
+        }
+    }
+    for row in &manifest.coordinate_kind_definitions {
+        if spellkave_dsl::TileEncoding::parse(&row.encoding).is_none() {
+            diags.push(diag_fatal(
+                MF_VAL_COORDINATE_KIND_ENCODING,
+                "coordinate_kind_definitions.encoding",
+                format!(
+                    "coordinate_kind_definition '{}': encoding '{}' is not one of H3Cell, GraphLocal",
+                    row.coordinate_kind_id, row.encoding
+                ),
+            ));
+        }
     }
 }
 
@@ -6139,5 +6179,38 @@ mod place_niche_attachment_tests {
                 "provider '{provider}' must be refused"
             );
         }
+    }
+
+    #[test]
+    fn area_geometry_and_tile_encoding_must_name_a_closed_variant() {
+        let shape = |geometry: &str| spellkave_schema::AreaShapeDefinitionRow {
+            shape_id: "house/blast".into(),
+            bundle_id: "house".into(),
+            geometry: geometry.into(),
+            parameter_schema_json: "{}".into(),
+            description: String::new(),
+        };
+        let kind = |encoding: &str| spellkave_schema::CoordinateKindDefinitionRow {
+            coordinate_kind_id: "house/rooms".into(),
+            bundle_id: "house".into(),
+            encoding: encoding.into(),
+            description: String::new(),
+        };
+        let mut m = Manifest::default();
+        for geometry in AREA_GEOMETRIES {
+            m.area_shape_definitions.push(shape(geometry));
+        }
+        m.coordinate_kind_definitions.push(kind("H3Cell"));
+        m.coordinate_kind_definitions.push(kind("GraphLocal"));
+        let found = codes(&m);
+        assert!(!found.contains(&MF_VAL_AREA_SHAPE_GEOMETRY.to_string()));
+        assert!(!found.contains(&MF_VAL_COORDINATE_KIND_ENCODING.to_string()));
+
+        let mut m = Manifest::default();
+        m.area_shape_definitions.push(shape("sphere"));
+        m.coordinate_kind_definitions.push(kind("TacticalGrid"));
+        let found = codes(&m);
+        assert!(found.contains(&MF_VAL_AREA_SHAPE_GEOMETRY.to_string()));
+        assert!(found.contains(&MF_VAL_COORDINATE_KIND_ENCODING.to_string()));
     }
 }

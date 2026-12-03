@@ -205,6 +205,7 @@ Item 29 — area-shape vocabulary row. `parameter_schema_json` is a JSON object 
 |---|---|---|---|---|
 | `bundle_id` | yes | `string` |  |  |
 | `description` | no | `string` | `""` |  |
+| `geometry` | yes | `string` |  | The geometry the world server evaluates: `"Sphere"`, `"Cone"`, `"Line"`, `"Cube"` or `"NodeBall"` (its closed `AreaGeometry`). The server reads the geometry, never the shape id; the validator refuses an unknown value (MF-VAL-393). |
 | `parameter_schema_json` | yes | `string` |  |  |
 | `shape_id` | yes | `string` |  |  |
 
@@ -443,6 +444,7 @@ While an admitted condition is active on a body, derive this capability and exte
 | `bundle_id` | yes | `string` |  |  |
 | `coordinate_kind_id` | yes | `string` |  |  |
 | `description` | no | `string` | `""` |  |
+| `encoding` | yes | `string` |  | How a `Tile` value of this kind is written: `"H3Cell"` or `"GraphLocal"` (the closed `TileEncoding` of spellkave-dsl). The world server reads the encoding, never the kind id; the validator refuses an unknown value (MF-VAL-394). |
 
 ### distance_metric_definitions
 

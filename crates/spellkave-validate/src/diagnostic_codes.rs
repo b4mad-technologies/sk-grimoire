@@ -195,6 +195,8 @@ pub const MANIFEST_DIAGNOSTIC_CODES: &[&str] = &[
     crate::affordance_selection::MF_VAL_DUPLICATE_NICHE_OUTCOME_TEMPLATE,
     crate::refs::MF_VAL_PLACE_NICHE_ATTACHMENT,
     crate::refs::MF_VAL_NICHE_PROVIDER,
+    crate::refs::MF_VAL_AREA_SHAPE_GEOMETRY,
+    crate::refs::MF_VAL_COORDINATE_KIND_ENCODING,
     crate::refs::MF_VAL_DSL_FORMULA_STAT_REF,
     crate::metadata_attachments::MF_VAL_METADATA_TARGET_KIND,
     crate::metadata_attachments::MF_VAL_METADATA_AUDIENCE_SHAPE,

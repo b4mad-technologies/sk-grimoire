@@ -1205,6 +1205,11 @@ pub struct MovementDefaultRow {
 pub struct CoordinateKindDefinitionRow {
     pub coordinate_kind_id: String,
     pub bundle_id: String,
+    /// How a `Tile` value of this kind is written: `"H3Cell"` or
+    /// `"GraphLocal"` (the closed `TileEncoding` of spellkave-dsl). The world
+    /// server reads the encoding, never the kind id; the validator refuses
+    /// an unknown value (MF-VAL-394).
+    pub encoding: String,
     #[serde(default)]
     pub description: String,
 }
@@ -1228,6 +1233,11 @@ pub struct SubstrateDefinitionRow {
 pub struct AreaShapeDefinitionRow {
     pub shape_id: String,
     pub bundle_id: String,
+    /// The geometry the world server evaluates: `"Sphere"`, `"Cone"`,
+    /// `"Line"`, `"Cube"` or `"NodeBall"` (its closed `AreaGeometry`). The
+    /// server reads the geometry, never the shape id; the validator refuses
+    /// an unknown value (MF-VAL-393).
+    pub geometry: String,
     pub parameter_schema_json: String,
     #[serde(default)]
     pub description: String,

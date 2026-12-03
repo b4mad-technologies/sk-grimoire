@@ -3,30 +3,35 @@ bundle_id = "core"
 description = "Sphere/ellipsoid centred on origin. radius_m is the required fallback; optional per-axis radii override it."
 parameter_schema_json = '{"radius_m": "f32", "radius_x_m": "f32?", "radius_y_m": "f32?", "radius_z_m": "f32?"}'
 shape_id = "core/area/sphere"
+geometry = "Sphere"
 
 [[area_shape_definitions]]
 bundle_id = "core"
 description = "Conical AoE. half_angle_deg is half the opening angle; range_m is the depth."
 parameter_schema_json = '{"half_angle_deg": "f32", "range_m": "f32"}'
 shape_id = "core/area/cone"
+geometry = "Cone"
 
 [[area_shape_definitions]]
 bundle_id = "core"
 description = "Line AoE (a rectangle aligned along the casting direction)."
 parameter_schema_json = '{"length_m": "f32", "width_m": "f32"}'
 shape_id = "core/area/line"
+geometry = "Line"
 
 [[area_shape_definitions]]
 bundle_id = "core"
 description = "Cube/cuboid AoE. extent_m is the required fallback half-extent; optional per-axis half-extents override it."
 parameter_schema_json = '{"extent_m": "f32", "extent_x_m": "f32?", "extent_y_m": "f32?", "extent_z_m": "f32?"}'
 shape_id = "core/area/cube"
+geometry = "Cube"
 
 [[area_shape_definitions]]
 bundle_id = "core"
 description = "Topological AoE: centre node plus all nodes within ball_radius graph-edges. Works on non-metric graphs."
 parameter_schema_json = '{"ball_radius": "u32"}'
 shape_id = "core/area/node_ball"
+geometry = "NodeBall"
 
 [[distance_metric_definitions]]
 bundle_id = "core"

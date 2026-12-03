@@ -1,12 +1,27 @@
 use spellkave_dsl::{
     evaluate_int_expression, parse_int_expression, parse_outcome, parse_predicate,
-    validate_expression_for_insert, validate_spatial_reference_for_insert, DeterministicRng,
-    EvaluationContext, EvaluationLimits, Expression, ExpressionKind, H3CellRef,
-    LocationDefinitionRef, Op, PlaceEdgeRef, PlaceNodeRef, SpatialReference,
-    SpatialReferenceValidationError, SubjectRef, TileRef, ValueType,
+    validate_expression_for_insert, DeterministicRng, EvaluationContext, EvaluationLimits,
+    Expression, ExpressionKind, H3CellRef, LocationDefinitionRef, Op, PlaceEdgeRef, PlaceNodeRef,
+    SpatialReference, SpatialReferenceValidationError, SubjectRef, TileRef, ValueType,
 };
 
 // ── helpers ──────────────────────────────────────────────────────────────────
+
+/// The authored coordinate kinds of these tests: the ids are content, the
+/// validator reads only their encoding.
+fn tile_encoding(coordinate_kind_id: &str) -> Option<spellkave_dsl::TileEncoding> {
+    match coordinate_kind_id {
+        "test/cells" => Some(spellkave_dsl::TileEncoding::H3Cell),
+        "test/rooms" => Some(spellkave_dsl::TileEncoding::GraphLocal),
+        _ => None,
+    }
+}
+
+fn validate_spatial_reference_for_insert(
+    reference: &SpatialReference,
+) -> Result<(), SpatialReferenceValidationError> {
+    spellkave_dsl::validate_spatial_reference_for_insert(reference, tile_encoding)
+}
 
 fn node(node_id: u32, value_type: ValueType, op: Op) -> spellkave_dsl::Node {
     spellkave_dsl::Node {
@@ -601,7 +616,7 @@ fn spatial_reference_validation_accepts_persistent_address_shapes() {
     assert!(
         validate_spatial_reference_for_insert(&SpatialReference::Tile(TileRef {
             substrate_id: "outdoor".into(),
-            coordinate_kind_id: "h3_cell".into(),
+            coordinate_kind_id: "test/cells".into(),
             value: "622236750593089535".into(),
         }))
         .is_ok()
@@ -609,7 +624,7 @@ fn spatial_reference_validation_accepts_persistent_address_shapes() {
     assert!(
         validate_spatial_reference_for_insert(&SpatialReference::Tile(TileRef {
             substrate_id: "indoor".into(),
-            coordinate_kind_id: "graph_local".into(),
+            coordinate_kind_id: "test/rooms".into(),
             value: "hawthorn/gate".into(),
         }))
         .is_ok()
@@ -647,7 +662,7 @@ fn spatial_reference_validation_rejects_invalid_and_tactical_addresses() {
             coordinate_kind_id: "tactical_grid".into(),
             value: "combat/3/4".into(),
         })),
-        Err(SpatialReferenceValidationError::TacticalGridRejected { .. })
+        Err(SpatialReferenceValidationError::UnknownCoordinateKind { .. })
     ));
 }
 
