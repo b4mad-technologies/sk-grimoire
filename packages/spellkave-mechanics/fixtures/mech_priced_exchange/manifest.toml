@@ -195,6 +195,7 @@ bundle_id = "mech_priced_exchange"
 description = "Spatial niche provided by the generic exchange terminal."
 display_name = "Exchange Terminal"
 niche_id = "mech_priced_exchange/niche/exchange_terminal"
+provider = "place"
 predicate_source = ""
 
 [[outcome_templates]]

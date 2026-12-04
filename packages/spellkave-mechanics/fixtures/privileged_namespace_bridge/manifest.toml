@@ -18,46 +18,6 @@ self_only = false
 session_def_id = ""
 
 [[actor_capabilities]]
-actor_entity_key = "region_dm"
-bundle_id = "privileged_namespace_bridge"
-capability_id = "privileged_namespace_bridge/mark"
-elevation_class = ""
-extent_kind_ref = "place_graph"
-extent_ref = "privileged_namespace_bridge/region"
-source = "privileged_namespace_bridge"
-source_args_hash = ""
-
-[[actor_capabilities]]
-actor_entity_key = "region_dm"
-bundle_id = "privileged_namespace_bridge"
-capability_id = "privileged_namespace_bridge/read_only_oversee"
-elevation_class = ""
-extent_kind_ref = "place_graph"
-extent_ref = "privileged_namespace_bridge/broad_read_only"
-source = "privileged_namespace_bridge"
-source_args_hash = ""
-
-[[actor_capabilities]]
-actor_entity_key = "party_dm"
-bundle_id = "privileged_namespace_bridge"
-capability_id = "privileged_namespace_bridge/mark"
-elevation_class = ""
-extent_kind_ref = "party"
-extent_ref = "privileged_namespace_bridge.party"
-source = "privileged_namespace_bridge"
-source_args_hash = ""
-
-[[actor_capabilities]]
-actor_entity_key = "empty_extent_dm"
-bundle_id = "privileged_namespace_bridge"
-capability_id = "privileged_namespace_bridge/mark"
-elevation_class = ""
-extent_kind_ref = ""
-extent_ref = ""
-source = "privileged_namespace_bridge"
-source_args_hash = ""
-
-[[actor_capabilities]]
 actor_entity_key = "region_target"
 bundle_id = "privileged_namespace_bridge"
 capability_id = "privileged_namespace_bridge/mark"
@@ -111,19 +71,69 @@ source_args_hash = ""
 bundle_id = "privileged_namespace_bridge"
 entity_key = "region_dm"
 identity = "0000000000000000000000000000000000000000000000000000000000001246"
-role = "dm"
+role = "primary"
 
 [[actor_identities]]
 bundle_id = "privileged_namespace_bridge"
 entity_key = "party_dm"
 identity = "0000000000000000000000000000000000000000000000000000000000001247"
-role = "dm"
+role = "primary"
 
 [[actor_identities]]
 bundle_id = "privileged_namespace_bridge"
 entity_key = "empty_extent_dm"
 identity = "0000000000000000000000000000000000000000000000000000000000001248"
-role = "dm"
+role = "primary"
+
+[[role_definitions]]
+role_id = "privileged_namespace_bridge/dm"
+bundle_id = "privileged_namespace_bridge"
+display_name = "dm"
+description = "Scoped fixture authority."
+capability_ids = ["privileged_namespace_bridge/mark"]
+
+[[role_definitions]]
+role_id = "privileged_namespace_bridge/dm-read-only"
+bundle_id = "privileged_namespace_bridge"
+display_name = "dm-read-only"
+description = "Scoped fixture authority."
+capability_ids = ["privileged_namespace_bridge/read_only_oversee"]
+
+[[role_bindings]]
+binding_id = "privileged_namespace_bridge/region_dm/dm"
+bundle_id = "privileged_namespace_bridge"
+subject = "0000000000000000000000000000000000000000000000000000000000001246"
+role_id = "privileged_namespace_bridge/dm"
+extent_kind_ref = "place_graph"
+extent_ref = "privileged_namespace_bridge/region"
+description = "Fixture authority for region_dm."
+
+[[role_bindings]]
+binding_id = "privileged_namespace_bridge/region_dm/dm-read-only"
+bundle_id = "privileged_namespace_bridge"
+subject = "0000000000000000000000000000000000000000000000000000000000001246"
+role_id = "privileged_namespace_bridge/dm-read-only"
+extent_kind_ref = "place_graph"
+extent_ref = "privileged_namespace_bridge/broad_read_only"
+description = "Fixture authority for region_dm."
+
+[[role_bindings]]
+binding_id = "privileged_namespace_bridge/party_dm/dm"
+bundle_id = "privileged_namespace_bridge"
+subject = "0000000000000000000000000000000000000000000000000000000000001247"
+role_id = "privileged_namespace_bridge/dm"
+extent_kind_ref = "party"
+extent_ref = "privileged_namespace_bridge.party"
+description = "Fixture authority for party_dm."
+
+[[role_bindings]]
+binding_id = "privileged_namespace_bridge/empty_extent_dm/dm"
+bundle_id = "privileged_namespace_bridge"
+subject = "0000000000000000000000000000000000000000000000000000000000001248"
+role_id = "privileged_namespace_bridge/dm"
+extent_kind_ref = ""
+extent_ref = ""
+description = "Fixture authority for empty_extent_dm."
 
 [[actor_spatial_locations]]
 bundle_id = "privileged_namespace_bridge"
@@ -492,6 +502,7 @@ bundle_id = "privileged_namespace_bridge"
 description = "Targets that can be marked by the authored DM write-gate action."
 display_name = "DM Markable"
 niche_id = "privileged_namespace_bridge/markable"
+provider = "place"
 predicate_source = ""
 
 [[object_state_definitions]]

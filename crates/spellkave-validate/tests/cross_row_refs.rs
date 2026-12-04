@@ -4376,18 +4376,40 @@ fn role_binding_extent_checks_and_privileged_warning_do_not_close_migration_lane
     assert!(validate_manifest(&manifest)
         .iter()
         .any(|d| d.code == "MF-VAL-371" && d.severity == Severity::Warning));
+}
+
+#[test]
+fn authored_identity_seat_kinds_are_closed() {
+    let mut manifest = binding_manifest("$sender");
     manifest
         .actor_identities
         .push(spellkave_schema::ActorIdentityRow {
             entity_key: "house_rules/guard".into(),
             bundle_id: "house_rules".into(),
             identity: "$sender".into(),
-            role: "presence".into(),
+            role: String::new(),
             provenance: None,
         });
-    assert!(validate_manifest(&manifest)
-        .iter()
-        .any(|d| d.code == "MF-VAL-372"));
+
+    for (role, refused) in [
+        ("dm", true),
+        ("summoner", true),
+        ("presence", true),
+        ("narrator", true),
+        ("", true),
+        ("primary", false),
+        ("co-pilot", false),
+    ] {
+        manifest.actor_identities[0].role = role.into();
+        let diagnostics = validate_manifest(&manifest);
+        assert_eq!(
+            diagnostics.iter().any(|d| d.code == "MF-VAL-397"
+                && d.path == "actor_identities.role"
+                && d.severity == Severity::Fatal),
+            refused,
+            "{role:?}: {diagnostics:?}"
+        );
+    }
 }
 
 #[test]

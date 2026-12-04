@@ -905,7 +905,7 @@ Modders add new composition-axis vocabulary by writing `[[modifier_target_defini
 | `display_name` | yes | `string` |  |  |
 | `niche_id` | yes | `string` |  |  |
 | `predicate_source` | no | `string` | `""` | DSL predicate source (empty → trivially-true; matches any candidate target). Added in Brief 11 D2 to replace `target_kind` pre-categorisation. |
-| `provider` | no | `string` |  | actor-carried-verbs D1/D2 (canon-warden amendment): FK into `niche_provider_definition.provider_id` — WHO provides this niche (`place` \| `entity` \| `actor`). Empty resolves to `place`, preserving today's place-attachment-gated behaviour for every pre-existing niche. |
+| `provider` | no | `string` |  | WHO provides this niche: `place` \| `entity` \| `actor`, the wire strings of a closed kernel type of the world server. There is no default: the server refuses an empty or unknown provider. |
 
 ### object_state
 
@@ -1311,7 +1311,7 @@ ADR-0037 D-H: authored session template. Mirrors the live `session_definition` t
 | `initial_state` | no | `string` | `""` |  |
 | `legal_moves_csv` | no | `string` | `""` |  |
 | `on_terminate` | no | `string` | `""` |  |
-| `participants_pred` | no | `string` | `""` |  |
+| `participants_pred` | no | `string` | `""` | Optional Bool DSL predicate that each participant the caller directly controls must satisfy when a player opens the session, with that participant as the DSL `actor` subject. Empty = every participant is admitted. Only actor-subject reads are admitted (MF-VAL-398). |
 | `round_duration_ms` | no | `integer` | `0` | Fiction milliseconds to advance per rotation wrap. `0` = unbound. Positive values must be a whole number of configured world ticks. |
 | `session_def_id` | yes | `string` |  |  |
 | `stakes_required` | no | `string` | `""` |  |

@@ -1465,10 +1465,9 @@ pub struct NicheDefinitionRow {
     /// Added in Brief 11 D2 to replace `target_kind` pre-categorisation.
     #[serde(default)]
     pub predicate_source: String,
-    /// actor-carried-verbs D1/D2 (canon-warden amendment): FK into
-    /// `niche_provider_definition.provider_id` — WHO provides this niche
-    /// (`place` | `entity` | `actor`). Empty resolves to `place`, preserving
-    /// today's place-attachment-gated behaviour for every pre-existing niche.
+    /// WHO provides this niche: `place` | `entity` | `actor`, the wire strings
+    /// of a closed kernel type of the world server. There is no default: the
+    /// server refuses an empty or unknown provider.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub provider: String,
 }
@@ -1719,6 +1718,10 @@ pub struct TurnSchedulerRow {
 pub struct SessionDefinitionRow {
     pub session_def_id: String,
     pub bundle_id: String,
+    /// Optional Bool DSL predicate that each participant the caller directly
+    /// controls must satisfy when a player opens the session, with that
+    /// participant as the DSL `actor` subject. Empty = every participant is
+    /// admitted. Only actor-subject reads are admitted (MF-VAL-398).
     #[serde(default)]
     pub participants_pred: String,
     /// Actions satisfying this predicate remain allowed while a participant is busy.

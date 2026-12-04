@@ -361,6 +361,12 @@ pub const MF_VAL_MOVEMENT_MODE_TEMPLATE_REPEATED: &str = "MF-VAL-324";
 /// movement_defaults) do not need a spatial attachment.
 /// → **Warning**.
 pub const MF_VAL_PLACE_NICHE_ATTACHMENT: &str = "MF-VAL-328";
+/// A `niche_definitions.provider` must be `place`, `entity` or `actor`, the
+/// wire strings of the world server's closed niche provider type. An empty
+/// provider is refused: there is no default provider. → **Fatal**.
+pub const MF_VAL_NICHE_PROVIDER: &str = "MF-VAL-392";
+/// The wire strings of the world server's closed niche provider type.
+pub const NICHE_PROVIDERS: [&str; 3] = ["place", "entity", "actor"];
 /// Class 13 — an `srd.weapon`-tagged `entity_definition` SHOULD carry an
 /// `entity_definition_item_dsl_source` row with slot `srd/damage` (#1258,
 /// repointed sk-hml / #2184 after sk-84i.2 retired the roll-table
@@ -747,6 +753,25 @@ pub fn validate_cross_row_refs_for_apply(
     validate_duplicate_row_ids(manifest, diags);
     validate_id_bundle_namespace(applying_manifest, diags);
     validate_place_niche_attachment_coverage(manifest, diags);
+    validate_niche_providers(manifest, diags);
+}
+
+/// Every `niche_definitions` row names one of [`NICHE_PROVIDERS`]. See
+/// [`MF_VAL_NICHE_PROVIDER`].
+fn validate_niche_providers(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
+    for row in &manifest.niche_definitions {
+        if NICHE_PROVIDERS.contains(&row.provider.as_str()) {
+            continue;
+        }
+        diags.push(diag_fatal(
+            MF_VAL_NICHE_PROVIDER,
+            "niche_definitions.provider",
+            format!(
+                "niche_definition '{}': niche_definition provider '{}' is not one of place, entity, actor",
+                row.niche_id, row.provider
+            ),
+        ));
+    }
 }
 
 /// `bundle_id` must be snake_case (`^[a-z0-9]+(_[a-z0-9]+)*$`): lowercase
@@ -1342,7 +1367,8 @@ fn validate_dsl_string_refs_in_manifest(
         );
     }
 
-    // Real session DSL owners; participants_pred and policy identifiers stay opaque.
+    // Real session DSL owners; participants_pred is compiled by MF-VAL-398
+    // (action_economy) and policy identifiers stay opaque.
     for row in &manifest.session_definitions {
         for (field, source) in [
             (
@@ -4477,8 +4503,10 @@ fn validate_place_niche_attachment_coverage(manifest: &Manifest, diags: &mut Vec
     let requires_spatial_attachment = |niche_id: &str| -> bool {
         match provider_by_niche.get(niche_id) {
             Some(provider) => {
+                // An empty or unknown provider is refused by MF-VAL-392;
+                // treat it as fail-closed here, like a missing row.
                 let provider = provider.trim();
-                provider.is_empty() || provider == "place"
+                !NICHE_PROVIDERS.contains(&provider) || provider == "place"
             }
             // Fail-closed place default — the same fallback Gate B uses when
             // no niche_definitions row exists (sk-84i.1 strikeable-without-def).
@@ -6081,5 +6109,24 @@ mod place_niche_attachment_tests {
             "core/walk/outcome",
         ));
         assert!(!codes(&m).contains(&MF_VAL_PLACE_NICHE_ATTACHMENT.to_string()));
+    }
+
+    #[test]
+    fn niche_provider_must_be_place_entity_or_actor() {
+        let mut m = Manifest::default();
+        for provider in NICHE_PROVIDERS {
+            m.niche_definitions
+                .push(niche(&format!("srd/{provider}"), provider));
+        }
+        assert!(!codes(&m).contains(&MF_VAL_NICHE_PROVIDER.to_string()));
+
+        for provider in ["", "homebrew/custom", "Place"] {
+            let mut m = Manifest::default();
+            m.niche_definitions.push(niche("srd/odd", provider));
+            assert!(
+                codes(&m).contains(&MF_VAL_NICHE_PROVIDER.to_string()),
+                "provider '{provider}' must be refused"
+            );
+        }
     }
 }
