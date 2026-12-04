@@ -1708,6 +1708,10 @@ pub struct TurnSchedulerRow {
 pub struct SessionDefinitionRow {
     pub session_def_id: String,
     pub bundle_id: String,
+    /// Optional Bool DSL predicate that each participant the caller directly
+    /// controls must satisfy when a player opens the session, with that
+    /// participant as the DSL `actor` subject. Empty = every participant is
+    /// admitted. Only actor-subject reads are admitted (MF-VAL-398).
     #[serde(default)]
     pub participants_pred: String,
     /// Actions satisfying this predicate remain allowed while a participant is busy.

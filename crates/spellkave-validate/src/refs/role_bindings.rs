@@ -8,6 +8,10 @@ pub const MF_VAL_BINDING_ROLE_REF: &str = "MF-VAL-369";
 pub const MF_VAL_BINDING_SUBJECT: &str = "MF-VAL-370";
 pub const MF_VAL_BINDING_PRIVILEGED_ROLE: &str = "MF-VAL-371";
 pub const MF_VAL_PRESENCE_IDENTITY_LABEL: &str = "MF-VAL-372";
+pub const MF_VAL_AUTHORED_SEAT_KIND: &str = "MF-VAL-397";
+
+/// Seat kinds a manifest may assign to an actor identity.
+pub const AUTHORED_SEAT_KINDS: [&str; 2] = ["primary", "co-pilot"];
 
 /// Index only subject provenance and playability; do not revalidate live actors.
 pub fn authored_subjects(manifest: &Manifest) -> BTreeMap<String, (String, bool)> {
@@ -246,11 +250,14 @@ pub(super) fn validate(
         {
             diags.push(diag_fatal(crate::diagnostic_ids::MF_VAL_AUTHORED_CO_PILOT, "actor_identities.role", "authored co-pilot requires a durable Service primary and no Person row; the server checks live-only bindings".into()));
         }
-        if row.role == "presence" {
+        if !AUTHORED_SEAT_KINDS.contains(&row.role.as_str()) {
             diags.push(diag_fatal(
-                MF_VAL_PRESENCE_IDENTITY_LABEL,
+                MF_VAL_AUTHORED_SEAT_KIND,
                 "actor_identities.role",
-                "the presence identity label is reserved for realized role bindings".into(),
+                format!(
+                    "invalid authored seat kind '{}'; expected primary or co-pilot",
+                    row.role
+                ),
             ));
         }
     }
