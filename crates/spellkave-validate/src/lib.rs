@@ -31,6 +31,7 @@ pub mod dm_training_references;
 pub mod dsl_macros;
 pub mod equip_predicate;
 mod equipped_numeric;
+pub mod frontier_capability;
 pub mod guide;
 pub mod instance_owner;
 pub mod locality;

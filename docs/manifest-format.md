@@ -1314,8 +1314,6 @@ ADR-0037 D-H: authored session template. Mirrors the live `session_definition` t
 | `combat_grid_blueprint_id` | no | `string` | `""` | Optional FK into `combat_grid_blueprint.blueprint_id`. Empty = no automatic grid unless the reducer caller passes explicit grid extent. |
 | `compound_intent` | no | `boolean` |  | The session carries a compound intent: `mt_advance_compound_intent` advances only a session of a definition with this flag. Default `false`. |
 | `description` | no | `string` |  | Authored description (#1968) — open string, never load-bearing. |
-| `grid_edge_affordance_bindings_json` | no | `string` | `""` | Optional bindings JSON copied onto each generated tactical-grid edge affordance. Empty = no bindings. |
-| `grid_edge_affordance_template_id` | no | `string` | `""` | Affordance template copied onto generated tactical-grid edges. Empty = the session definition does not author grid traversal. |
 | `initial_state` | no | `string` | `""` |  |
 | `legal_moves_csv` | no | `string` | `""` |  |
 | `on_terminate` | no | `string` | `""` |  |
