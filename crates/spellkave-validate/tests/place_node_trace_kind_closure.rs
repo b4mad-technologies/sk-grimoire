@@ -24,6 +24,7 @@ fn bundle_row() -> BundleRow {
 
 fn trace_kind_row(kind_id: &str) -> TraceKindDefinitionRow {
     TraceKindDefinitionRow {
+        kernel_role: String::new(),
         kind_id: kind_id.to_owned(),
         bundle_id: "patch".to_owned(),
         location_kinds: "place_node".to_owned(),

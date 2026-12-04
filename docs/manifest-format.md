@@ -64,6 +64,7 @@ Each row kind is an array of tables: `[[name]]`.
 | `cost_time_ms` | no | `integer` | `0` |  |
 | `description` | no | `string` |  | Authored description (#1968) — open string, never load-bearing. |
 | `display_name` | yes | `string` |  |  |
+| `no_contact` | no | `boolean` |  | The act does not touch its target: the world server takes no claim on it, skips the self-target rule and checks no spatial precondition of the target. Speech is the usual case. Default `false`. |
 | `non_steering` | no | `boolean` |  | Explicit author assertion that this action's target writes are non-steering and therefore do not require a target claim. False keeps the conservative runtime classifier. Marking a hostile effect true is a content-authoring bug, not a kernel inference. |
 | `on_failure` | no | `string` | `""` |  |
 | `on_success` | yes | `string` |  |  |
@@ -205,6 +206,7 @@ Item 29 — area-shape vocabulary row. `parameter_schema_json` is a JSON object 
 |---|---|---|---|---|
 | `bundle_id` | yes | `string` |  |  |
 | `description` | no | `string` | `""` |  |
+| `geometry` | yes | `string` |  | The geometry the world server evaluates: `"Sphere"`, `"Cone"`, `"Line"`, `"Cube"` or `"NodeBall"` (its closed `AreaGeometry`). The server reads the geometry, never the shape id; the validator refuses an unknown value (MF-VAL-393). |
 | `parameter_schema_json` | yes | `string` |  |  |
 | `shape_id` | yes | `string` |  |  |
 
@@ -443,6 +445,7 @@ While an admitted condition is active on a body, derive this capability and exte
 | `bundle_id` | yes | `string` |  |  |
 | `coordinate_kind_id` | yes | `string` |  |  |
 | `description` | no | `string` | `""` |  |
+| `encoding` | yes | `string` |  | How a `Tile` value of this kind is written: `"H3Cell"` or `"GraphLocal"` (the closed `TileEncoding` of spellkave-dsl). The world server reads the encoding, never the kind id; the validator refuses an unknown value (MF-VAL-394). |
 
 ### distance_metric_definitions
 
@@ -1305,6 +1308,7 @@ ADR-0037 D-H: authored session template. Mirrors the live `session_definition` t
 | `busy_allow_pred` | no | `string` or `null` | `null` | Actions satisfying this predicate remain allowed while a participant is busy. |
 | `busy_break_pred` | no | `string` or `null` | `null` | Actions satisfying this predicate abandon the session before proceeding. |
 | `combat_grid_blueprint_id` | no | `string` | `""` | Optional FK into `combat_grid_blueprint.blueprint_id`. Empty = no automatic grid unless the reducer caller passes explicit grid extent. |
+| `compound_intent` | no | `boolean` |  | The session carries a compound intent: `mt_advance_compound_intent` advances only a session of a definition with this flag. Default `false`. |
 | `description` | no | `string` |  | Authored description (#1968) — open string, never load-bearing. |
 | `grid_edge_affordance_bindings_json` | no | `string` | `""` | Optional bindings JSON copied onto each generated tactical-grid edge affordance. Empty = no bindings. |
 | `grid_edge_affordance_template_id` | no | `string` | `""` | Affordance template copied onto generated tactical-grid edges. Empty = the session definition does not author grid traversal. |
@@ -1451,6 +1455,7 @@ Field names mirror the table columns 1:1 (deliberate mapping, not drift — per 
 |---|---|---|---|---|
 | `bundle_id` | yes | `string` |  | Owning mod bundle (cleared/reinserted on re-apply). |
 | `description` | no | `string` | `""` | Human-readable description for authors and operator tooling. |
+| `kernel_role` | no | `string` |  | The trace the world server writes itself with this kind: `"Departure"` (a body leaves a place node) or `"InterruptedWork"` (a promoted action is interrupted), the closed `TraceKindRole` of the server. Empty for an ordinary kind. At most one kind per role; the validator refuses an unknown value or a second kind (MF-VAL-396). |
 | `kind_id` | yes | `string` |  | Stable namespaced identifier (PK in `trace_kind_definition`). |
 | `location_kinds` | yes | `string` |  | Comma-joined registered scopes the trace can attach to (e.g. `"place_node,place_edge"`). Each entry must be a registered scope id. |
 | `perceptible_for_ticks` | no | `integer` or `null` | `null` | How many ticks after inscription this kind of trace stays admissible to an ARRIVING observer (ADR-0040 seam B, `observer_knowledge:: learn_at_node`). Absent = unbounded: the trace is a standing mark that anyone who later walks in can find — footprints, a slime trail, a scorch. `0` = perceptible only at the moment it is inscribed (seam A alone): an EVENT, not a mark — a sound, heard by whoever was present and by nobody who arrives afterwards (bead sk-n16). This is NOT a lifetime. The trace row survives regardless — the room keeps its history for an elevated/DM read-back; what expires is only the chance to perceive it by walking in. Deleting the row instead (`Inscribe.expires_at_tick`) would un-hear listeners who already heard, because the player read path resolves remembered traces back through the `trace` table and skips dangling ids. |

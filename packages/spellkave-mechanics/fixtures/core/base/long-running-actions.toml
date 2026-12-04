@@ -5,6 +5,7 @@
 [[trace_kind_definitions]]
 kind_id = "core/interrupted_work"
 bundle_id = "core"
+kernel_role = "InterruptedWork"
 location_kinds = "any"
 description = "Perceivable evidence that a promoted action was interrupted before completion."
 schema_json = '{"tags":"array"}'
@@ -13,6 +14,7 @@ schema_json = '{"tags":"array"}'
 [[trace_kind_definitions]]
 kind_id = "core/departure"
 bundle_id = "core"
+kernel_role = "Departure"
 location_kinds = "place_node"
 description = "Someone left this place through an exit, and the way they went is still readable here."
 schema_json = '{"mover":"integer","via_place_edge_id":"string","exit_label":"string"}'
