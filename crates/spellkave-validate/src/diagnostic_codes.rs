@@ -200,6 +200,7 @@ pub const MANIFEST_DIAGNOSTIC_CODES: &[&str] = &[
     crate::action_economy::MF_VAL_COMBAT_GRID_BLUEPRINT_DISTANCE_METRIC_REF,
     crate::action_economy::MF_VAL_COMBAT_GRID_BLUEPRINT_STACKED_OCCUPANCY,
     crate::action_economy::MF_VAL_SESSION_DEF_TURN_ELIGIBILITY,
+    crate::action_economy::MF_VAL_SESSION_DEF_PARTICIPANTS,
     crate::refs::MF_VAL_FRAME_WRITE_ORDINAL_DUP,
     crate::affordance_template_participants::MF_VAL_PARTICIPANT_DECLARATION,
     crate::visibility::MF_VAL_VISIBILITY_CLASS,
