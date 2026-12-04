@@ -44,6 +44,9 @@ const RULES: &[Rule] = &[
         )
     }),
     Rule::Context(|ctx, diags| refs::place_seals::validate(ctx.applying_manifest, ctx.live, diags)),
+    Rule::Context(|ctx, diags| {
+        super::place_node_admission::validate(ctx.manifest, ctx.applying_manifest, ctx.live, diags)
+    }),
     Rule::Manifest(area_shapes::validate_area_shape_params),
     Rule::Context(|ctx, diags| {
         dm_acts::validate_for_apply(ctx.manifest, ctx.applying_manifest, ctx.live, diags)

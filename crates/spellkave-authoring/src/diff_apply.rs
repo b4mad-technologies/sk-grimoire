@@ -2548,7 +2548,7 @@ mod tests {
         let place_graph = "[[place_graphs]]\nplace_graph_id = \"demo/g\"\nbundle_id = \"demo\"\nsubstrate_id = \"indoor\"\ndisplay_name = \"G\"\nanchor_node_id = \"demo/g/a\"\n";
         let place_node = |local_id: &str| {
             format!(
-                "[[place_nodes]]\nnode_id = \"demo/g/{local_id}\"\nbundle_id = \"demo\"\nplace_graph_id = \"demo/g\"\nlocal_id = \"{local_id}\"\nsubstrate_id = \"indoor\"\ndisplay_name = \"{local_id}\"\n"
+                "[[place_nodes]]\nnode_id = \"demo/g/{local_id}\"\nbundle_id = \"demo\"\nplace_graph_id = \"demo/g\"\nlocal_id = \"{local_id}\"\nsubstrate_id = \"indoor\"\nextent_shape_id = \"core/area/cube\"\nextent_params_json = '{{\"extent_m\":1}}'\ndisplay_name = \"{local_id}\"\n"
             )
         };
         let base = format!("{place_graph}{}{}", place_node("a"), place_node("b"));

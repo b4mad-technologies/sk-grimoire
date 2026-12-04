@@ -1,10 +1,54 @@
+use crate::reference_scope::{resolve_scoped_ref, BundleScope, RefResolution};
 use crate::{Diagnostic, Severity};
 use serde_json::Value;
 use spellkave_schema::Manifest;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const MF_VAL_AREA_SHAPE_PARAMS: &str = "MF-VAL-361";
 
+pub const MF_VAL_GRID_CELL_SHAPE: &str = "MF-VAL-399";
+
 pub fn validate_area_shape_params(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
+    if !manifest.combat_grid_blueprints.is_empty() {
+        let scope = BundleScope::build(manifest);
+        let present: BTreeSet<_> = manifest
+            .bundles
+            .iter()
+            .map(|b| b.bundle_id.as_str())
+            .collect();
+        let owners: BTreeMap<_, _> = manifest
+            .area_shape_definitions
+            .iter()
+            .map(|r| (r.shape_id.as_str(), r.bundle_id.as_str()))
+            .collect();
+        let cubes: BTreeSet<_> = manifest
+            .area_shape_definitions
+            .iter()
+            .filter(|r| r.geometry == "Cube")
+            .map(|r| r.shape_id.as_str())
+            .collect();
+        for grid in &manifest.combat_grid_blueprints {
+            let id = grid.cell_shape_id.as_str();
+            let valid = !id.trim().is_empty()
+                && match resolve_scoped_ref(&grid.bundle_id, id, &owners, &scope, &present) {
+                    RefResolution::Trusted => true,
+                    RefResolution::InScope => cubes.contains(id),
+                    _ => false,
+                };
+            if !valid {
+                diags.push(crate::fatal(
+                    MF_VAL_GRID_CELL_SHAPE,
+                    &format!(
+                        "combat_grid_blueprints[{}].cell_shape_id",
+                        grid.blueprint_id
+                    ),
+                    format!(
+                        "cell_shape_id '{id}' must name an in-scope area shape with Cube geometry"
+                    ),
+                ));
+            }
+        }
+    }
     let geometry = |shape: &str| {
         manifest
             .area_shape_definitions
@@ -120,6 +164,30 @@ fn push(path: &str, message: &str, diags: &mut Vec<Diagnostic>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grid_requires_a_visible_cube_when_the_closure_is_supplied() {
+        let mut manifest: Manifest = serde_json::from_value(serde_json::json!({
+            "schema_version": "1.0.0",
+            "bundles": [{"bundle_id":"core","display_name":"Core","author":"test","version":"1"}],
+            "combat_grid_blueprints": [{"blueprint_id":"grid","bundle_id":"core","width":1,"height":1,"cell_shape_id":"tile","edge_affordance_template_id":"edge"}],
+            "area_shape_definitions": [{"shape_id":"tile","bundle_id":"core","geometry":"Cube","parameter_schema_json":"{}"}]
+        })).unwrap();
+        let check = |m: &Manifest| {
+            let mut diags = vec![];
+            validate_area_shape_params(m, &mut diags);
+            diags.into_iter().any(|d| d.code == MF_VAL_GRID_CELL_SHAPE)
+        };
+        assert!(!check(&manifest));
+        manifest.area_shape_definitions[0].geometry = "Sphere".into();
+        assert!(check(&manifest));
+        manifest.area_shape_definitions.clear();
+        assert!(check(&manifest));
+        manifest.bundles.clear();
+        assert!(!check(&manifest));
+        manifest.combat_grid_blueprints[0].cell_shape_id.clear();
+        assert!(check(&manifest));
+    }
 
     #[test]
     fn admits_independent_positive_overrides_and_rejects_bad_dimensions() {

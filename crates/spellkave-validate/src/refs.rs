@@ -515,6 +515,10 @@ pub struct LiveVocabulary {
     /// only the changed row. A bundle id absent from BOTH the delta and the
     /// live set stays fatal.
     pub bundles: BTreeSet<String>,
+    /// Supplied bundle headers, including an empty value for a known absent default.
+    pub bundle_default_extent_shapes: BTreeMap<String, String>,
+    /// Registered substrate id to declaring bundle.
+    pub substrate_owners: BTreeMap<String, String>,
     /// `place_graph.place_graph_id` → `bundle_id`, already-published
     /// (sk-jay0.7.174.23). Same shape and rationale as `bundles` above, for
     /// `place_nodes.place_graph_id` / `place_edges.place_graph_id`. Only the
@@ -550,6 +554,16 @@ impl LiveVocabulary {
     pub fn from_manifest(manifest: &Manifest) -> Self {
         let mut live = Self {
             containment: Vocabulary::from_manifest(manifest),
+            bundle_default_extent_shapes: manifest
+                .bundles
+                .iter()
+                .map(|r| (r.bundle_id.clone(), r.default_extent_shape_id.clone()))
+                .collect(),
+            substrate_owners: manifest
+                .substrate_definitions
+                .iter()
+                .map(|r| (r.substrate_id.clone(), r.bundle_id.clone()))
+                .collect(),
             dm: DmVocabulary {
                 bundle_dependencies: manifest
                     .bundles

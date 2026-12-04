@@ -40,16 +40,10 @@ impl BundleScope {
         let mut closure: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for bundle in &all_bundles {
             let mut reach: BTreeSet<String> = BTreeSet::new();
-            reach.insert(bundle.clone());
-            reach.insert("core".to_owned());
-            let mut frontier: Vec<String> = vec![bundle.clone()];
+            let mut frontier = vec![bundle.clone(), "core".to_owned()];
             while let Some(b) = frontier.pop() {
-                if let Some(direct) = deps.get(&b) {
-                    for d in direct {
-                        if reach.insert(d.clone()) {
-                            frontier.push(d.clone());
-                        }
-                    }
+                if reach.insert(b.clone()) {
+                    frontier.extend(deps.get(&b).into_iter().flatten().cloned());
                 }
             }
             closure.insert(bundle.clone(), reach);

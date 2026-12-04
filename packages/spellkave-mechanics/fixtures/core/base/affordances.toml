@@ -912,7 +912,7 @@ actor_kind = "entity"
 bundle_id = "core"
 capability_id = "frontier.inscribe"
 default_visibility = "Public"
-description = "Defines authority to inscribe a trace through an authored act inside a realized binding extent."
+description = "Defines authority to inscribe a trace directly or through an authored act inside a realized binding extent."
 display_name = "Inscribe Trace"
 
 [[capability_definitions]]

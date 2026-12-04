@@ -233,6 +233,8 @@ pub const MANIFEST_DIAGNOSTIC_CODES: &[&str] = &[
     crate::refs::MF_VAL_DEF_SEED_EQUIPMENT_ITEM_REF,
     crate::refs::MF_VAL_DEF_SEED_EQUIPMENT_SLOT_REF,
     crate::area_shapes::MF_VAL_AREA_SHAPE_PARAMS,
+    crate::MF_VAL_GRID_CELL_SHAPE,
+    crate::MF_VAL_PLACE_NODE_EXTENT_REQUIRED,
     crate::MF_VAL_METADATA_LEGACY_VALUE,
     crate::refs::MF_VAL_DSL_EQUIPMENT_SLOT_REF,
     crate::refs::privileged_namespace::MF_VAL_PRIVILEGED_CAPABILITY_PLACEMENT,

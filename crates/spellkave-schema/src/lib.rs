@@ -1803,6 +1803,8 @@ pub struct CombatGridBlueprintRow {
     pub topology: String,
     #[serde(default = "default_grid_cell_size")]
     pub cell_size_m: f64,
+    /// Cube-geometry area shape stamped on every generated grid cell.
+    pub cell_shape_id: String,
     pub edge_affordance_template_id: String,
     #[serde(default = "default_empty_json_object")]
     pub edge_affordance_bindings_json: String,
@@ -3073,8 +3075,7 @@ pub fn manifest_json_schema_pretty() -> Result<String, serde_json::Error> {
 pub const ALL_EVENT_KIND_PATHS: &[&str] = &[
     "Tick",
     "Manual.CreateEntity",
-    "Manual.MoveEntity",
-    "Manual.TakeItem",
+    "Manual.ManifestApplied",
     "Manual.DropItem",
     "Manual.ClockAdvance",
     "Manual.PaceTime",
@@ -3161,6 +3162,25 @@ pub fn is_composer_registered(event_kind: &str, intent_kind: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn successful_manifest_apply_admits_side_effect_hooks() {
+        let kind = "Manual.ManifestApplied";
+        assert!(ALL_EVENT_KIND_PATHS.contains(&kind));
+        for intent in SIDE_EFFECT_INTENT_KINDS {
+            assert!(is_composer_registered(kind, intent));
+        }
+    }
+
+    #[test]
+    fn retired_manual_events_have_no_hooks_or_composers() {
+        for kind in ["Manual.MoveEntity", "Manual.TakeItem"] {
+            assert!(!ALL_EVENT_KIND_PATHS.contains(&kind));
+            assert!(!composer_registrations()
+                .iter()
+                .any(|r| r.event_kind == kind));
+        }
+    }
 
     #[test]
     fn role_descriptions_are_required_and_default_manifest_has_no_role_rows() {

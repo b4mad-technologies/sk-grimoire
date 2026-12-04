@@ -11,13 +11,25 @@ author = "spellkave"
 version = "1.0.0"
 description = "Demo actor + scenario object_state slices for the actors_and_bodies walkthrough; the wanderer actor is authored UNBOUND so the walkthrough connection claims it at runtime. Owns its own two-node place graph (#1968: core ships no place nodes of its own)."
 depends_on = ["core"]
+default_extent_shape_id = "core/area/cube"
+default_extent_params_json = '{"extent_m":1}'
+
+[[coordinate_kind_definitions]]
+bundle_id = "actors_and_bodies"
+coordinate_kind_id = "actors_and_bodies/cartesian"
+encoding = "GraphLocal"
+
+[[substrate_definitions]]
+bundle_id = "actors_and_bodies"
+substrate_id = "actors_and_bodies/outdoor"
+coordinate_kind_id = "actors_and_bodies/cartesian"
 
 # ─── Own place graph: core ships no place nodes since #1968 ───
 
 [[place_graphs]]
 place_graph_id = "actors_and_bodies"
 bundle_id = "actors_and_bodies"
-substrate_id = "outdoor"
+substrate_id = "actors_and_bodies/outdoor"
 display_name = "Actors and Bodies Demo Village"
 anchor_node_id = "actors_and_bodies/green"
 
@@ -26,7 +38,7 @@ node_id = "actors_and_bodies/green"
 bundle_id = "actors_and_bodies"
 place_graph_id = "actors_and_bodies"
 local_id = "green"
-substrate_id = "outdoor"
+substrate_id = "actors_and_bodies/outdoor"
 display_name = "Demo Green"
 pos_x = 0
 pos_y = 0
@@ -37,7 +49,7 @@ node_id = "actors_and_bodies/well"
 bundle_id = "actors_and_bodies"
 place_graph_id = "actors_and_bodies"
 local_id = "well"
-substrate_id = "outdoor"
+substrate_id = "actors_and_bodies/outdoor"
 display_name = "Demo Well"
 pos_x = 4
 pos_y = -6
