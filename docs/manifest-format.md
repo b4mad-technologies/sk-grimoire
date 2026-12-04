@@ -844,6 +844,7 @@ Modders add new composition-axis vocabulary by writing `[[modifier_target_defini
 | `bundle_id` | yes | `string` |  |  |
 | `description` | no | `string` |  | Authored description (#1968) — open string, never load-bearing. |
 | `display_name` | yes | `string` |  |  |
+| `roll_axis` | no | [`RollAxis`](#rollaxis) or `null` | `null` | Routes this modifier target to action rolls for the selected bearer. Omit for no roll routing. Reference-shaped targets cannot set an axis. |
 | `shape` | yes | `string` |  | Fold algebra. Must be one of `"Numeric"` / `"Mode"` / `"Reference"` (the closed `ModifierTargetShape` enum). The manifest loader rejects unknown values. |
 | `target_id` | yes | `string` |  |  |
 
@@ -1527,6 +1528,12 @@ Type: one of `"player"`, `"npc"`, `"item"`, `"place"`.
 An open, JSON-compatible value authored under a manifest's `[metadata]` table. The deliberately small number range keeps a TOML → wasm JSON → JS → TOML round trip exact: JavaScript cannot represent integers above `2^53 - 1` without loss. TOML datetimes, `nan`/`inf`, and JSON `null` have no lossless representation in that cross-runtime contract and are rejected at the parsing boundary.
 
 Type: `boolean` or `integer` or `number` or `string` or array of [`MetadataValue`](#metadatavalue) or table of [`MetadataValue`](#metadatavalue).
+
+### RollAxis
+
+Selects whose conditions can apply this modifier target to an action roll.
+
+Type: one of `"Target"` or one of `"Actor"`.
 
 ### SchemaVersion
 

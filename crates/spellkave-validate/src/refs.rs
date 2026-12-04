@@ -375,6 +375,10 @@ pub const AREA_GEOMETRIES: [&str; 5] = ["Sphere", "Cone", "Line", "Cube", "NodeB
 /// A `coordinate_kind_definitions.encoding` must be the wire string of a
 /// `spellkave_dsl::TileEncoding`. → **Fatal**.
 pub const MF_VAL_COORDINATE_KIND_ENCODING: &str = "MF-VAL-394";
+/// Reference-shaped modifier targets cannot participate in roll routing.
+pub const MF_VAL_REFERENCE_MODIFIER_ROLL_AXIS: &str = "MF-VAL-403";
+/// Claim contention must resolve through an outcome template rooted at Arbitrate.
+pub const MF_VAL_CLAIM_CONTENTION_REQUIRES_ARBITRATE: &str = "MF-VAL-404";
 /// A `trace_kind_definitions.kernel_role` is empty or one of
 /// [`TRACE_KIND_ROLES`], and at most one kind of a manifest carries each
 /// role. → **Fatal**.
@@ -536,6 +540,8 @@ pub struct LiveVocabulary {
     pub affordance_templates: BTreeMap<String, String>,
     /// Installed outcome template IDs and their owning bundles, for claim contention references.
     pub outcome_templates: BTreeMap<String, String>,
+    /// Installed outcome template IDs whose compiled outcome has an Arbitrate root.
+    pub arbitrating_outcome_templates: BTreeSet<String>,
 }
 
 /// Narrow reference facts needed by DM selection admission.
@@ -678,10 +684,18 @@ impl LiveVocabulary {
                 .entry(row.template_id.clone())
                 .or_insert_with(|| row.bundle_id.clone());
         }
+        let macros = crate::dsl_macros::dsl_macro_compiler_definitions(manifest);
         for row in &manifest.outcome_templates {
-            live.outcome_templates
+            if let std::collections::btree_map::Entry::Vacant(entry) = live
+                .outcome_templates
                 .entry(row.outcome_template_id.clone())
-                .or_insert_with(|| row.bundle_id.clone());
+            {
+                entry.insert(row.bundle_id.clone());
+                if outcome_has_arbitrate_root(&row.outcome_expression_source, &macros) {
+                    live.arbitrating_outcome_templates
+                        .insert(row.outcome_template_id.clone());
+                }
+            }
         }
         live
     }
@@ -765,7 +779,14 @@ pub fn validate_cross_row_refs_for_apply(
     validate_frame_write_ordinal_uniqueness(manifest, diags);
     validate_self_reaction_resource_refs(manifest, &index, diags);
     validate_prompt_response_action_refs(manifest, &index, diags);
-    validate_claim_contention_outcome_refs(manifest, applying_manifest, &index, live, diags);
+    validate_claim_contention_outcome_refs(
+        manifest,
+        applying_manifest,
+        &index,
+        live,
+        &macros,
+        diags,
+    );
     validate_condition_implies_refs(manifest, &index, diags);
     validate_condition_capability_refs(manifest, &index, diags);
     condition_extents::validate(manifest, live, diags);
@@ -869,6 +890,15 @@ fn validate_closed_shape_columns(manifest: &Manifest, diags: &mut Vec<Diagnostic
                     "coordinate_kind_definition '{}': encoding '{}' is not one of H3Cell, GraphLocal",
                     row.coordinate_kind_id, row.encoding
                 ),
+            ));
+        }
+    }
+    for row in &manifest.modifier_target_definitions {
+        if row.shape == "Reference" && row.roll_axis.is_some() {
+            diags.push(diag_fatal(
+                MF_VAL_REFERENCE_MODIFIER_ROLL_AXIS,
+                &format!("modifier_target_definitions[{}].roll_axis", row.target_id),
+                "Reference-shaped modifier targets cannot set roll_axis".to_owned(),
             ));
         }
     }
@@ -3616,16 +3646,26 @@ fn root_value_type(expr: &Expression) -> Option<ValueType> {
         .map(|node| node.value_type)
 }
 
+fn outcome_has_arbitrate_root(source: &str, macros: &[DslMacroDefinition]) -> bool {
+    crate::dsl_macros::parse_outcome(source, macros).is_ok_and(|expr| {
+        expr.node(expr.root_node_id)
+            .is_some_and(|node| matches!(node.op, Op::Arbitrate(_)))
+    })
+}
+
 fn validate_claim_contention_outcome_refs(
     manifest: &Manifest,
     applying_manifest: &Manifest,
     index: &RefIndex,
     live: Option<&LiveVocabulary>,
+    macros: &[DslMacroDefinition],
     diags: &mut Vec<Diagnostic>,
 ) {
     let live_scope = live
         .map(|live| BundleScope::build_with_live(applying_manifest, &live.dm.bundle_dependencies));
     let scope = live_scope.as_ref().unwrap_or(&index.bundle_scope);
+    let has_installed_dependencies =
+        live.is_some_and(|live| !live.dm.bundle_dependencies.is_empty());
     for row in &manifest.condition_definitions {
         let outcome_id = row.claim_contended_outcome_id.as_str();
         if outcome_id.is_empty() {
@@ -3642,17 +3682,38 @@ fn validate_claim_contention_outcome_refs(
                 "claim_contended_outcome_id requires claim_lock = true".to_owned(),
             ));
         }
-        let template_bundle = index
+        let template = manifest
             .outcome_templates
-            .get(outcome_id)
-            .or_else(|| live.and_then(|live| live.outcome_templates.get(outcome_id)));
-        match template_bundle {
+            .iter()
+            .find(|template| template.outcome_template_id == outcome_id)
+            .map(|template| {
+                (
+                    &template.bundle_id,
+                    outcome_has_arbitrate_root(&template.outcome_expression_source, macros),
+                )
+            })
+            .or_else(|| {
+                let live = live?;
+                let bundle = live.outcome_templates.get(outcome_id)?;
+                Some((
+                    bundle,
+                    live.arbitrating_outcome_templates.contains(outcome_id),
+                ))
+            });
+        match template {
             None => diags.push(diag_fatal(
                 MF_VAL_FK_CLOSURE,
                 &path,
                 format!("unknown outcome template '{outcome_id}'"),
             )),
-            Some(bundle) if !scope.in_scope(&row.bundle_id, bundle) => {
+            Some(_) if has_installed_dependencies && scope.closure_of(&row.bundle_id).is_none() => {
+                diags.push(diag_fatal(
+                    MF_VAL_CROSS_BUNDLE_SCOPE,
+                    &path,
+                    format!("bundle '{}' has no dependency header", row.bundle_id),
+                ));
+            }
+            Some((bundle, _)) if !scope.in_scope(&row.bundle_id, bundle) => {
                 diags.push(diag_fatal(
                     MF_VAL_CROSS_BUNDLE_SCOPE,
                     &path,
@@ -3662,7 +3723,12 @@ fn validate_claim_contention_outcome_refs(
                     ),
                 ));
             }
-            Some(_) => {}
+            Some((_, false)) => diags.push(diag_fatal(
+                MF_VAL_CLAIM_CONTENTION_REQUIRES_ARBITRATE,
+                &path,
+                format!("outcome template '{outcome_id}' must have Arbitrate at its root"),
+            )),
+            Some((_, true)) => {}
         }
     }
 }

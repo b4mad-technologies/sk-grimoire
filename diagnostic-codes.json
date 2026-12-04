@@ -259,6 +259,8 @@
   "MF-VAL-400",
   "MF-VAL-401",
   "MF-VAL-402",
+  "MF-VAL-403",
+  "MF-VAL-404",
   "npc-choice-binding-invalid",
   "npc-open-binding-missing",
   "npc-prompt-binding-missing",
