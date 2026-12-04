@@ -2380,7 +2380,7 @@ fn communication_action_missing_speech_act_descriptor_warns() {
         .iter_mut()
         .find(|row| row.action_id == "core/manipulate")
         .expect("base manipulation action exists")
-        .required_capability = "core/communicate".to_owned();
+        .no_contact = true;
 
     let diags = validate_manifest(&m);
     let warnings: Vec<_> = diags

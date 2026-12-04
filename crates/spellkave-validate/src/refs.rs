@@ -2471,7 +2471,7 @@ fn is_communication_action(
     action: &spellkave_schema::ActionDefinitionRow,
     explicit_tags: Option<&Vec<&str>>,
 ) -> bool {
-    if action.required_capability == "core/communicate" {
+    if action.no_contact {
         return true;
     }
     // Action tags now live only in the relational `[[action_definition_tag]]`
