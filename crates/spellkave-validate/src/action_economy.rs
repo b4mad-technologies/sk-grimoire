@@ -149,7 +149,7 @@ pub const MF_VAL_SESSION_DEF_TURN_ELIGIBILITY: &str = "MF-VAL-334";
 /// The world server evaluates it per participant at session open and fails
 /// closed, so a predicate that does not compile would refuse every open of
 /// its definition. Every failure is Fatal.
-pub const MF_VAL_SESSION_DEF_PARTICIPANTS: &str = "MF-VAL-397";
+pub const MF_VAL_SESSION_DEF_PARTICIPANTS: &str = "MF-VAL-398";
 
 /// Validate the action-economy authoring sections. Slice A landed the
 /// `economy_channel_definitions` + `turn_scheduler` sections; slice C adds the
@@ -1260,7 +1260,7 @@ fn validate_session_turn_eligibility(
     }
 }
 
-/// MF-VAL-397: a nonblank `participants_pred` compiles through
+/// MF-VAL-398: a nonblank `participants_pred` compiles through
 /// [`compile_turn_eligibility`], the compiler the world server uses for it
 /// at session open.
 fn validate_session_participants(
@@ -2517,7 +2517,7 @@ mod tests {
     }
 
     /// A non-DSL handle, a target read, a non-Bool expression, dice and an
-    /// unknown macro are Fatal MF-VAL-397.
+    /// unknown macro are Fatal MF-VAL-398.
     #[test]
     fn participants_pred_refuses_what_the_server_cannot_evaluate() {
         for pred in [
