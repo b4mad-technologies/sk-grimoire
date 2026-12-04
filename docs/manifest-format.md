@@ -837,7 +837,7 @@ The instance sibling of the `*_definition_tag` rows above: those anchor on a def
 
 Authoring shape for `modifier_target_definition` (Item 15 / Issue #314).
 
-Modders add new composition-axis vocabulary by writing `[[modifier_target_definitions]]` rows in their bundle TOML. The kernel composes by `shape` (`Numeric` / `Mode` / `Reference`), not by `target_id`. Core targets ship as seeded rows under `bundle_id="core"` — modders should NOT re-author those.
+Modders add new composition-axis vocabulary by writing `[[modifier_target_definitions]]` rows in their bundle TOML. The kernel composes by `shape` (`Numeric` / `Mode` / `Reference`), not by `target_id`. Each target referenced by a modifier template needs an authored definition in the bundle or one of its dependencies, including legacy target IDs.
 
 | Field | Required | Type | Default | Description |
 |---|---|---|---|---|

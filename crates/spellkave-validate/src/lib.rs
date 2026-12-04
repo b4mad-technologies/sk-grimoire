@@ -2859,6 +2859,16 @@ mod tests {
                 description: String::new(),
             });
         manifest
+            .modifier_target_definitions
+            .push(spellkave_schema::ModifierTargetDefinitionRow {
+                target_id: "ResolutionCheck".to_owned(),
+                bundle_id: "core".to_owned(),
+                shape: "Numeric".to_owned(),
+                display_name: "Resolution check".to_owned(),
+                roll_axis: Some(spellkave_schema::RollAxis::Target),
+                description: String::new(),
+            });
+        manifest
             .modifier_templates
             .push(modifier_template_row("core/poisoned_penalty"));
         manifest

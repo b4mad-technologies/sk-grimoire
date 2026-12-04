@@ -8,6 +8,8 @@
   value. Move `grid_edge_affordance_template_id` and
   `grid_edge_affordance_bindings_json` to the referenced combat grid blueprint
   as `edge_affordance_template_id` and `edge_affordance_bindings_json`.
+- MF-VAL-225 requires an authored modifier target definition for legacy IDs
+  such as `ResolutionCheck` and `Damage`.
 
 ## 0.2.0
 

@@ -150,12 +150,8 @@ pub const MF_VAL_ENTITY_TAG_ENTITY_REF: &str = "MF-VAL-242";
 /// rejected loudly here. Manifest apply resolves the surviving keys → numeric
 /// ids via the same `Op::entity_ref_binding` classifier this finding walks.
 pub const MF_VAL_AFFORDANCE_KNOWS_ENTITY_BINDING_REF: &str = "MF-VAL-244";
-/// Class 7 — `modifier_template.applies_to` MUST resolve to either a seeded
-/// core `modifier_target_definition.target_id` (one of the 5 legacy targets
-/// `ResolutionCheck` / `Damage` / `Dc` / `Duration` / `ResolutionMode`) or
-/// a manifest-authored `modifier_target_definition` row. Unknown values
-/// previously slipped past every gate and silently no-op'd in the lift path
-/// (Issue #314 / Direction O).
+/// Class 7 — `modifier_template.applies_to` must resolve to an authored
+/// `modifier_target_definition.target_id` in the bundle's dependency closure.
 pub const MF_VAL_MODIFIER_TEMPLATE_TARGET_REF: &str = "MF-VAL-225";
 /// Class 6 — `consequence_frame_write.frame_write` JSON carries
 /// `ModifyResource.resource: String` whose value must resolve to an authored
@@ -1103,10 +1099,7 @@ struct RefIndex {
     /// economy_channel_definitions.id → bundle_id (sk-ct8.4 / finding #86,
     /// backs `MF_VAL_FRAME_WRITE_CHANNEL_REF`).
     economy_channels: BTreeMap<String, String>,
-    /// modifier_target_definition.target_id → bundle_id. Includes the 5
-    /// seeded core targets (`ResolutionCheck`, `Damage`, `Dc`, `Duration`,
-    /// `ResolutionMode`) under bundle `core` — they are NOT in the manifest
-    /// but are always present at apply-time (`seed_core_modifier_targets`).
+    /// Authored modifier_target_definition.target_id → bundle_id.
     modifier_target_definitions: BTreeMap<String, String>,
     /// condition_definition.condition_definition_id → bundle_id. Backs the
     /// Class 8 `implies` lint.
@@ -1127,16 +1120,6 @@ struct RefIndex {
     /// `on_unequip_consequence_id` (MF-VAL-311, sk-ct8.3 / finding #37).
     consequence_templates: BTreeMap<String, String>,
 }
-
-/// The 5 seeded core modifier_target_definition target_ids. Validator
-/// admits these bootstrap targets without an explicit manifest row.
-const CORE_MODIFIER_TARGET_IDS: &[&str] = &[
-    "ResolutionCheck",
-    "Damage",
-    "Dc",
-    "Duration",
-    "ResolutionMode",
-];
 
 impl RefIndex {
     fn build(manifest: &Manifest) -> Self {
@@ -1179,13 +1162,11 @@ impl RefIndex {
         for row in &manifest.economy_channel_definitions {
             economy_channels.insert(row.id.clone(), row.bundle_id.clone());
         }
-        let mut modifier_target_definitions = BTreeMap::new();
-        for id in CORE_MODIFIER_TARGET_IDS {
-            modifier_target_definitions.insert((*id).to_string(), "core".to_string());
-        }
-        for row in &manifest.modifier_target_definitions {
-            modifier_target_definitions.insert(row.target_id.clone(), row.bundle_id.clone());
-        }
+        let modifier_target_definitions = manifest
+            .modifier_target_definitions
+            .iter()
+            .map(|row| (row.target_id.clone(), row.bundle_id.clone()))
+            .collect();
         let mut condition_definitions = BTreeMap::new();
         for row in &manifest.condition_definitions {
             condition_definitions
@@ -3089,10 +3070,9 @@ fn validate_modifier_target_refs(
                 MF_VAL_MODIFIER_TEMPLATE_TARGET_REF,
                 "modifier_templates.applies_to",
                 format!(
-                    "modifier_template '{}' applies_to '{}' does not resolve to any modifier_target_definition (seeded core: {} | authored: 0+ rows)",
+                    "modifier_template '{}' applies_to '{}' requires an authored modifier_target_definition with that target_id",
                     row.modifier_template_id,
-                    row.applies_to,
-                    CORE_MODIFIER_TARGET_IDS.join(", ")
+                    row.applies_to
                 ),
             )),
             Some(ref_bundle) => {

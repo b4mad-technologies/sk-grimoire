@@ -2195,8 +2195,8 @@ pub enum RollAxis {
 /// Modders add new composition-axis vocabulary by writing
 /// `[[modifier_target_definitions]]` rows in their bundle TOML. The kernel
 /// composes by `shape` (`Numeric` / `Mode` / `Reference`), not by
-/// `target_id`. Core targets ship as seeded rows under `bundle_id="core"`
-/// — modders should NOT re-author those.
+/// `target_id`. Each target referenced by a modifier template needs an authored
+/// definition in the bundle or one of its dependencies, including legacy target IDs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ModifierTargetDefinitionRow {
