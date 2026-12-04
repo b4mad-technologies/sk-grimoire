@@ -375,6 +375,12 @@ pub const AREA_GEOMETRIES: [&str; 5] = ["Sphere", "Cone", "Line", "Cube", "NodeB
 /// A `coordinate_kind_definitions.encoding` must be the wire string of a
 /// `spellkave_dsl::TileEncoding`. → **Fatal**.
 pub const MF_VAL_COORDINATE_KIND_ENCODING: &str = "MF-VAL-394";
+/// A `trace_kind_definitions.kernel_role` is empty or one of
+/// [`TRACE_KIND_ROLES`], and at most one kind of a manifest carries each
+/// role. → **Fatal**.
+pub const MF_VAL_TRACE_KIND_ROLE: &str = "MF-VAL-396";
+/// The wire strings of the world server's closed trace kind role.
+pub const TRACE_KIND_ROLES: [&str; 2] = ["Departure", "InterruptedWork"];
 /// Class 13 — an `srd.weapon`-tagged `entity_definition` SHOULD carry an
 /// `entity_definition_item_dsl_source` row with slot `srd/damage` (#1258,
 /// repointed sk-hml / #2184 after sk-84i.2 retired the roll-table
@@ -763,6 +769,38 @@ pub fn validate_cross_row_refs_for_apply(
     validate_place_niche_attachment_coverage(manifest, diags);
     validate_niche_providers(manifest, diags);
     validate_closed_shape_columns(manifest, diags);
+    validate_trace_kind_roles(manifest, diags);
+}
+
+/// Every `trace_kind_definitions.kernel_role` is empty or one of
+/// [`TRACE_KIND_ROLES`], once per manifest. See [`MF_VAL_TRACE_KIND_ROLE`].
+fn validate_trace_kind_roles(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
+    let mut seen: BTreeMap<&str, &str> = BTreeMap::new();
+    for row in &manifest.trace_kind_definitions {
+        let role = row.kernel_role.as_str();
+        if role.is_empty() {
+            continue;
+        }
+        if !TRACE_KIND_ROLES.contains(&role) {
+            diags.push(diag_fatal(
+                MF_VAL_TRACE_KIND_ROLE,
+                "trace_kind_definitions.kernel_role",
+                format!(
+                    "trace_kind_definition '{}': kernel_role '{role}' is not one of Departure, InterruptedWork",
+                    row.kind_id
+                ),
+            ));
+        } else if let Some(first) = seen.insert(role, row.kind_id.as_str()) {
+            diags.push(diag_fatal(
+                MF_VAL_TRACE_KIND_ROLE,
+                "trace_kind_definitions.kernel_role",
+                format!(
+                    "trace_kind_definition '{}': kernel_role '{role}' is already carried by '{first}'",
+                    row.kind_id
+                ),
+            ));
+        }
+    }
 }
 
 /// Every `niche_definitions` row names one of [`NICHE_PROVIDERS`]. See
@@ -5077,6 +5115,7 @@ mod outcome_graph_tests {
     fn duplicate_action_id_is_fatal_272() {
         let mut m = Manifest::default();
         let action = |on_success: &str| ActionDefinitionRow {
+            no_contact: false,
             action_id: "srd/attack/melee".into(),
             bundle_id: "test".into(),
             required_capability: String::new(),
@@ -5123,6 +5162,7 @@ mod outcome_graph_tests {
 
     fn self_eligible_reaction(on_success: &str) -> ActionDefinitionRow {
         ActionDefinitionRow {
+            no_contact: false,
             action_id: "srd/legendary_resistance".into(),
             bundle_id: "test".into(),
             required_capability: String::new(),
@@ -6212,5 +6252,37 @@ mod place_niche_attachment_tests {
         let found = codes(&m);
         assert!(found.contains(&MF_VAL_AREA_SHAPE_GEOMETRY.to_string()));
         assert!(found.contains(&MF_VAL_COORDINATE_KIND_ENCODING.to_string()));
+    }
+
+    #[test]
+    fn a_trace_kind_role_is_known_and_carried_once() {
+        let kind = |kind_id: &str, role: &str| spellkave_schema::TraceKindDefinitionRow {
+            kind_id: kind_id.into(),
+            bundle_id: "house".into(),
+            location_kinds: "place_node".into(),
+            schema_json: String::new(),
+            perceptible_for_ticks: None,
+            kernel_role: role.into(),
+            description: String::new(),
+        };
+        let mut m = Manifest::default();
+        m.trace_kind_definitions
+            .push(kind("house/footprints", "Departure"));
+        m.trace_kind_definitions
+            .push(kind("house/unfinished", "InterruptedWork"));
+        m.trace_kind_definitions.push(kind("house/smoke", ""));
+        assert!(!codes(&m).contains(&MF_VAL_TRACE_KIND_ROLE.to_string()));
+
+        let mut m = Manifest::default();
+        m.trace_kind_definitions
+            .push(kind("house/footprints", "departure"));
+        assert!(codes(&m).contains(&MF_VAL_TRACE_KIND_ROLE.to_string()));
+
+        let mut m = Manifest::default();
+        m.trace_kind_definitions
+            .push(kind("house/footprints", "Departure"));
+        m.trace_kind_definitions
+            .push(kind("house/scuffs", "Departure"));
+        assert!(codes(&m).contains(&MF_VAL_TRACE_KIND_ROLE.to_string()));
     }
 }

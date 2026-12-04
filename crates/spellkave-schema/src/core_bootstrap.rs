@@ -7,16 +7,11 @@ schema_version = "1.0.0"
 profile = "core-bootstrap"
 
 # Kernel remnant (sk-server ADR-0174): only the rows that world server code
-# still names. The presence entity definition is created for role presence
-# bodies; the controlled condition is the claim lock. Every other row of the
+# still names. The controlled condition is the claim lock; a role presence
+# body has no entity definition. Every other row of the
 # former bootstrap (capability catalog, roles, perceive templates, equip and
 # unequip verbs) is content and lives in the authored core fixture under
 # packages/spellkave-mechanics/fixtures/core/base/.
-
-[[entity_definitions]]
-entity_def_id = "core/presence"
-bundle_id = "core"
-display_name = "Role presence"
 
 [[condition_remove_policy_definitions]]
 policy_id = "core/remove_policy/independent_lifetime"

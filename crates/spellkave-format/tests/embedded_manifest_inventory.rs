@@ -68,43 +68,9 @@ fn reusable_mechanics_fixtures_parse() {
 }
 
 #[test]
-fn core_presence_definition_matches_the_generated_fixture_without_seeds() {
+fn the_bootstrap_carries_no_entity_definition() {
     let bootstrap = spellkave_format::parse_manifest(spellkave_schema::CORE_BOOTSTRAP_MANIFEST)
         .unwrap()
         .manifest;
-    let fixture: toml::Value = toml::from_str(
-        &fs::read_to_string(
-            workspace_root()
-                .join("packages/spellkave-mechanics/fixtures/core/base/affordances.toml"),
-        )
-        .unwrap(),
-    )
-    .unwrap();
-    let fixture_presence: spellkave_schema::EntityDefinitionRow = fixture["entity_definitions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|r| r["entity_def_id"].as_str() == Some("core/presence"))
-        .unwrap()
-        .clone()
-        .try_into()
-        .unwrap();
-    let presence = bootstrap
-        .entity_definitions
-        .iter()
-        .find(|r| r.entity_def_id == "core/presence")
-        .unwrap();
-    assert_eq!(&fixture_presence, presence);
-    assert!(bootstrap
-        .entity_definition_tag
-        .iter()
-        .all(|r| r.entity_def_id != "core/presence"));
-    assert!(bootstrap
-        .entity_definition_initial_capability
-        .iter()
-        .all(|r| r.entity_def_id != "core/presence"));
-    assert!(bootstrap
-        .entity_definition_initial_state
-        .iter()
-        .all(|r| r.entity_def_id != "core/presence"));
+    assert!(bootstrap.entity_definitions.is_empty());
 }

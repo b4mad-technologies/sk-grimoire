@@ -10,6 +10,7 @@ display_name = "Speak Test Utterance"
 on_failure = ""
 on_success = "mech_overheard_content_carriage/speak/success"
 required_capability = "core/communicate"
+no_contact = true
 resolution_mode = "Deterministic"
 resolution_predicate_source = ""
 resumable = false

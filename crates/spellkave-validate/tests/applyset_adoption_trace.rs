@@ -10,6 +10,7 @@ fn delta() -> Manifest {
             trace_kind_id: "adventure/scrape_marks".into(),
         }],
         trace_kind_definitions: vec![TraceKindDefinitionRow {
+            kernel_role: String::new(),
             kind_id: "adventure/scrape_marks".into(),
             bundle_id: "adventure".into(),
             location_kinds: "place_node".into(),
