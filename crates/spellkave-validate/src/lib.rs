@@ -31,6 +31,7 @@ pub mod dm_training_references;
 pub mod dsl_macros;
 pub mod equip_predicate;
 mod equipped_numeric;
+pub mod frontier_capability;
 pub mod guide;
 pub mod instance_owner;
 pub mod locality;
@@ -2855,6 +2856,16 @@ mod tests {
                 bundle_id: "core".to_owned(),
                 display_name: "Independent lifetime".to_owned(),
                 remove_predicate_source: "0 == 1".to_owned(),
+                description: String::new(),
+            });
+        manifest
+            .modifier_target_definitions
+            .push(spellkave_schema::ModifierTargetDefinitionRow {
+                target_id: "ResolutionCheck".to_owned(),
+                bundle_id: "core".to_owned(),
+                shape: "Numeric".to_owned(),
+                display_name: "Resolution check".to_owned(),
+                roll_axis: Some(spellkave_schema::RollAxis::Target),
                 description: String::new(),
             });
         manifest

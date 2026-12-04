@@ -239,6 +239,8 @@ pub const MANIFEST_DIAGNOSTIC_CODES: &[&str] = &[
     crate::MF_VAL_CLAIM_CONTENTION_REQUIRES_LOCK,
     crate::refs::MF_VAL_REFERENCE_MODIFIER_ROLL_AXIS,
     crate::refs::MF_VAL_CLAIM_CONTENTION_REQUIRES_ARBITRATE,
+    crate::frontier_capability::MF_VAL_UNKNOWN_FRONTIER_CAPABILITY,
+    crate::action_economy::MF_VAL_RETIRED_SESSION_GRID_EDGE,
     crate::MF_VAL_METADATA_LEGACY_VALUE,
     crate::refs::MF_VAL_DSL_EQUIPMENT_SLOT_REF,
     crate::refs::privileged_namespace::MF_VAL_PRIVILEGED_CAPABILITY_PLACEMENT,

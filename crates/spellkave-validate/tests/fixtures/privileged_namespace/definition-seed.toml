@@ -767,8 +767,6 @@ turn_scheduler_id = ""
 round_duration_ms = 0
 auto_join_on_targeting = false
 combat_grid_blueprint_id = "role_capability_write_gate/combat-grid"
-grid_edge_affordance_template_id = "core/affordance/traverse_open_portal"
-grid_edge_affordance_bindings_json = "{}"
 
 [[combat_grid_blueprints]]
 cell_shape_id = "core/area/cube"

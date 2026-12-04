@@ -75,6 +75,20 @@ fn base_manifest() -> Manifest {
     m
 }
 
+fn manifest_with_resolution_target() -> Manifest {
+    let mut m = base_manifest();
+    m.modifier_target_definitions
+        .push(spellkave_schema::ModifierTargetDefinitionRow {
+            target_id: "ResolutionCheck".to_owned(),
+            bundle_id: "core".to_owned(),
+            shape: "Numeric".to_owned(),
+            display_name: "Resolution check".to_owned(),
+            roll_axis: Some(spellkave_schema::RollAxis::Target),
+            description: String::new(),
+        });
+    m
+}
+
 fn place_graph(id: &str, bundle: &str) -> PlaceGraphRow {
     PlaceGraphRow {
         place_graph_id: id.to_owned(),
@@ -647,7 +661,7 @@ fn dice_smuggling_die_tagged_identity_table_is_clean() {
 
 #[test]
 fn class2_passing_roll_table_call_resolves() {
-    let mut m = base_manifest();
+    let mut m = manifest_with_resolution_target();
     let (table, entries) = sample_int_table("core");
     m.roll_tables.push(table);
     m.roll_table_entries.extend(entries);
@@ -674,7 +688,7 @@ fn class2_passing_roll_table_call_resolves() {
 
 #[test]
 fn class2_failing_roll_table_call_dangling_ref_is_fatal() {
-    let mut m = base_manifest();
+    let mut m = manifest_with_resolution_target();
     m.modifier_templates.push(ModifierTemplateRow {
         modifier_template_id: "core/m_bad".to_owned(),
         bundle_id: "core".to_owned(),
@@ -700,7 +714,7 @@ fn class2_roll_table_call_resolves_via_live_vocabulary() {
     // sk-3h5: a delta that only *calls* roll_table('<id>') must see an
     // already-published table through LiveVocabulary, same existence-only
     // shape as economy_channels / modifier_templates.
-    let mut m = base_manifest();
+    let mut m = manifest_with_resolution_target();
     m.modifier_templates.push(ModifierTemplateRow {
         modifier_template_id: "core/m_live".to_owned(),
         bundle_id: "core".to_owned(),
@@ -737,7 +751,7 @@ fn class2_runtime_roll_table_call_degrades_to_warning_not_fatal() {
     // closed at eval, ADR-0035), NOT a Fatal. The literal form still fatals (see
     // class2_failing_roll_table_call_dangling_ref_is_fatal) — static validation
     // is preserved for literals.
-    let mut m = base_manifest();
+    let mut m = manifest_with_resolution_target();
     m.modifier_templates.push(ModifierTemplateRow {
         modifier_template_id: "core/m_runtime".to_owned(),
         bundle_id: "core".to_owned(),
@@ -848,7 +862,7 @@ fn class3_dangling_template_id_literal_is_warning_not_fatal() {
 
 #[test]
 fn class4_grafted_hook_expression_source_with_dangling_roll_table_is_fatal() {
-    let mut m = base_manifest();
+    let mut m = manifest_with_resolution_target();
     m.modifier_templates.push(ModifierTemplateRow {
         modifier_template_id: "core/m".to_owned(),
         bundle_id: "core".to_owned(),
@@ -910,7 +924,7 @@ fn class5_srd_references_core_without_depends_on_is_fatal() {
     // failure cleanly, author *two* peer add-on bundles ("foo", "bar") and
     // have foo reference a bar-owned roll_table without declaring the
     // dependency.
-    let mut m = base_manifest();
+    let mut m = manifest_with_resolution_target();
     m.bundles.push(BundleRow {
         bundle_id: "foo".to_owned(),
         display_name: "foo".to_owned(),
@@ -968,7 +982,7 @@ fn class5_srd_references_core_without_depends_on_is_fatal() {
 
 #[test]
 fn class5_passing_with_explicit_depends_on() {
-    let mut m = base_manifest();
+    let mut m = manifest_with_resolution_target();
     m.bundles.push(BundleRow {
         bundle_id: "foo".to_owned(),
         display_name: "foo".to_owned(),
@@ -3375,6 +3389,34 @@ fn class11_initial_condition_missing_is_fatal() {
 // (Part A hooks).
 // ---------------------------------------------------------------------------
 
+#[test]
+fn legacy_modifier_targets_require_an_authored_definition() {
+    for id in [
+        "ResolutionCheck",
+        "Damage",
+        "Dc",
+        "Duration",
+        "ResolutionMode",
+    ] {
+        let mut manifest = manifest_with_resolution_target();
+        let mut template = resolution_check_modifier("core", "core/modifier");
+        template.applies_to = id.to_owned();
+        manifest.modifier_templates.push(template);
+        manifest.modifier_target_definitions[0].target_id = id.to_owned();
+        let code = spellkave_validate::refs::MF_VAL_MODIFIER_TEMPLATE_TARGET_REF;
+        assert!(
+            codes_for(&validate_manifest(&manifest), code).is_empty(),
+            "{id}"
+        );
+        manifest.modifier_target_definitions.clear();
+        let diagnostics = validate_manifest(&manifest);
+        let matching: Vec<_> = diagnostics.iter().filter(|d| d.code == code).collect();
+        assert_eq!(matching.len(), 1, "{id}");
+        assert_eq!(matching[0].severity, Severity::Fatal);
+        assert!(matching[0].message.contains(id));
+    }
+}
+
 fn resolution_check_modifier(bundle: &str, modifier_template_id: &str) -> ModifierTemplateRow {
     ModifierTemplateRow {
         modifier_template_id: modifier_template_id.to_owned(),
@@ -3392,7 +3434,7 @@ fn resolution_check_modifier(bundle: &str, modifier_template_id: &str) -> Modifi
 
 #[test]
 fn class11_equip_modifier_missing_entity_def_is_fatal() {
-    let mut m = base_manifest();
+    let mut m = manifest_with_resolution_target();
     m.modifier_templates
         .push(resolution_check_modifier("core", "core/armor_bonus"));
     m.entity_definition_equip_modifier
@@ -3429,7 +3471,7 @@ fn class11_equip_modifier_missing_modifier_template_is_fatal() {
 
 #[test]
 fn class11_equip_modifier_resolved_admits_clean() {
-    let mut m = base_manifest();
+    let mut m = manifest_with_resolution_target();
     m.entity_definitions.push(entity_def("core/armor", "core"));
     m.modifier_templates
         .push(resolution_check_modifier("core", "core/armor_bonus"));

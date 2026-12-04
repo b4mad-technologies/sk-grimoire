@@ -1706,6 +1706,14 @@ pub struct TurnSchedulerRow {
     pub description: String,
 }
 
+// Keep explicit legacy keys through fragment merging so validation can report the
+// migration even for empty strings or JSON null. Omitted keys default to None.
+fn retired_session_field<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<serde_json::Value>, D::Error> {
+    serde_json::Value::deserialize(deserializer).map(Some)
+}
+
 /// ADR-0037 D-H: authored session template. Mirrors the live
 /// `session_definition` table. Phase D opaque-string columns (`turn_rule`,
 /// `visibility_policy`, etc.) pass through verbatim. New columns added by
@@ -1767,14 +1775,22 @@ pub struct SessionDefinitionRow {
     /// `false`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub compound_intent: bool,
-    /// Affordance template copied onto generated tactical-grid edges.
-    /// Empty = the session definition does not author grid traversal.
-    #[serde(default)]
-    pub grid_edge_affordance_template_id: String,
-    /// Optional bindings JSON copied onto each generated tactical-grid edge
-    /// affordance. Empty = no bindings.
-    #[serde(default)]
-    pub grid_edge_affordance_bindings_json: String,
+    /// Retired (MF-VAL-406). Set `combat_grid_blueprints.edge_affordance_template_id` on the referenced blueprint.
+    #[serde(
+        default,
+        deserialize_with = "retired_session_field",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(skip)]
+    pub grid_edge_affordance_template_id: Option<serde_json::Value>,
+    /// Retired (MF-VAL-406). Set `combat_grid_blueprints.edge_affordance_bindings_json` on the referenced blueprint.
+    #[serde(
+        default,
+        deserialize_with = "retired_session_field",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(skip)]
+    pub grid_edge_affordance_bindings_json: Option<serde_json::Value>,
     /// Optional Bool DSL predicate deciding which participants are handed the
     /// turn (ADR-0143 D-1). Evaluated per candidate with that participant as
     /// the DSL `actor` subject when `r_advance_turn` picks the next actor;
@@ -2179,8 +2195,8 @@ pub enum RollAxis {
 /// Modders add new composition-axis vocabulary by writing
 /// `[[modifier_target_definitions]]` rows in their bundle TOML. The kernel
 /// composes by `shape` (`Numeric` / `Mode` / `Reference`), not by
-/// `target_id`. Core targets ship as seeded rows under `bundle_id="core"`
-/// — modders should NOT re-author those.
+/// `target_id`. Each target referenced by a modifier template needs an authored
+/// definition in the bundle or one of its dependencies, including legacy target IDs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ModifierTargetDefinitionRow {

@@ -143,6 +143,8 @@ pub const MF_VAL_COMBAT_GRID_BLUEPRINT_STACKED_OCCUPANCY: &str = "MF-VAL-333";
 /// per-candidate evaluation context backs with data
 /// ([`turn_eligibility_admits`]). Every failure is Fatal.
 pub const MF_VAL_SESSION_DEF_TURN_ELIGIBILITY: &str = "MF-VAL-334";
+/// A session definition still supplies grid edge configuration retired by the server.
+pub const MF_VAL_RETIRED_SESSION_GRID_EDGE: &str = "MF-VAL-406";
 /// A nonblank `session_definition.participants_pred` must compile the way
 /// MF-VAL-334 compiles `turn_eligibility_pred`: a Bool predicate (macros
 /// expanded) over actor-subject facts only ([`turn_eligibility_admits`]).
@@ -1322,6 +1324,24 @@ fn validate_session_definitions(manifest: &Manifest, diags: &mut Vec<Diagnostic>
         .map(|row| row.bundle_id.as_str())
         .collect();
     for row in &manifest.session_definitions {
+        for (replacement, supplied) in [
+            (
+                "edge_affordance_template_id",
+                row.grid_edge_affordance_template_id.is_some(),
+            ),
+            (
+                "edge_affordance_bindings_json",
+                row.grid_edge_affordance_bindings_json.is_some(),
+            ),
+        ] {
+            if supplied {
+                diags.push(crate::fatal(
+                    MF_VAL_RETIRED_SESSION_GRID_EDGE,
+                    &format!("session_definitions[{}].grid_{replacement}", row.session_def_id),
+                    format!("grid_{replacement} is retired. Set combat_grid_blueprints.{replacement} on the referenced blueprint."),
+                ));
+            }
+        }
         if !round_duration_is_whole_ticks(
             row.round_duration_ms,
             spellkave_schema::DEFAULT_FICTION_MS_PER_TICK,
@@ -2080,11 +2100,59 @@ mod tests {
             round_duration_ms: 0,
             auto_join_on_targeting: false,
             combat_grid_blueprint_id: combat_grid_blueprint_id.to_owned(),
-            grid_edge_affordance_template_id: String::new(),
-            grid_edge_affordance_bindings_json: String::new(),
+            grid_edge_affordance_template_id: None,
+            grid_edge_affordance_bindings_json: None,
             turn_eligibility_pred: String::new(),
             description: String::new(),
         }
+    }
+
+    #[test]
+    fn retired_grid_keys_are_rejected_on_presence() {
+        let session = serde_json::json!({"session_def_id":"test/session", "bundle_id":"core"});
+        for field in [
+            "grid_edge_affordance_template_id",
+            "grid_edge_affordance_bindings_json",
+        ] {
+            for value in [
+                serde_json::Value::Null,
+                serde_json::json!(""),
+                serde_json::json!("legacy"),
+            ] {
+                let mut authored = session.clone();
+                authored[field] = value;
+                let manifest = Manifest {
+                    session_definitions: vec![serde_json::from_value(authored).unwrap()],
+                    ..Manifest::default()
+                };
+                let diagnostics = crate::validate_manifest(&manifest);
+                let found: Vec<_> = diagnostics
+                    .iter()
+                    .filter(|d| d.code == MF_VAL_RETIRED_SESSION_GRID_EDGE)
+                    .collect();
+                assert_eq!(found.len(), 1);
+                assert_eq!(found[0].severity, Severity::Fatal);
+                assert_eq!(
+                    found[0].path,
+                    format!("session_definitions[test/session].{field}")
+                );
+                assert!(found[0].message.contains(&format!(
+                    "combat_grid_blueprints.{}",
+                    field.strip_prefix("grid_").unwrap()
+                )));
+            }
+        }
+        let row: SessionDefinitionRow = serde_json::from_value(session.clone()).unwrap();
+        let exported = serde_json::to_value(&row).unwrap();
+        assert!(exported.get("grid_edge_affordance_template_id").is_none());
+        assert!(exported.get("grid_edge_affordance_bindings_json").is_none());
+        let manifest = Manifest {
+            session_definitions: vec![row],
+            ..Manifest::default()
+        };
+        assert!(!crate::validate_manifest(&manifest)
+            .iter()
+            .any(|d| d.code == MF_VAL_RETIRED_SESSION_GRID_EDGE));
     }
 
     fn codes(diags: &[Diagnostic]) -> Vec<&str> {
@@ -2385,8 +2453,8 @@ mod tests {
                 round_duration_ms: 1_000,
                 auto_join_on_targeting: false,
                 combat_grid_blueprint_id: String::new(),
-                grid_edge_affordance_template_id: String::new(),
-                grid_edge_affordance_bindings_json: String::new(),
+                grid_edge_affordance_template_id: None,
+                grid_edge_affordance_bindings_json: None,
                 turn_eligibility_pred: String::new(),
                 description: String::new(),
             }],

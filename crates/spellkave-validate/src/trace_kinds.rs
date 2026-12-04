@@ -10,7 +10,7 @@ pub const MF_VAL_TRACE_KIND_ID: &str = "MF-VAL-343";
 /// Two `trace_kind_definitions` rows share a `kind_id` (the table PK is global;
 /// the second insert would fail at apply — caught loudly here at authoring time).
 pub const MF_VAL_TRACE_KIND_DUP: &str = "MF-VAL-250";
-/// A `location_kinds` CSV entry is not a registered scope id.
+/// A `location_kinds` CSV entry is not a server scope id.
 pub const MF_VAL_TRACE_KIND_LOCATION_KIND: &str = "MF-VAL-251";
 /// A place-node trace names an unknown trace kind in the available vocabulary.
 pub const MF_VAL_PLACE_NODE_TRACE_KIND: &str = "MF-VAL-320";
@@ -40,7 +40,7 @@ pub fn validate_trace_kind_definitions(manifest: &Manifest, diags: &mut Vec<Diag
             ));
         }
 
-        // `location_kinds` is a comma-joined list of registered scope ids.
+        // `location_kinds` is a comma-joined list of server scope ids.
         for part in row.location_kinds.split(',') {
             let scope = part.trim();
             if scope.is_empty() {
@@ -52,16 +52,14 @@ pub fn validate_trace_kind_definitions(manifest: &Manifest, diags: &mut Vec<Diag
                     severity: Severity::Fatal,
                     message: format!(
                         "trace_kind_definition '{}': location_kinds entry '{scope}' is not a \
-                         registered scope. Valid scopes: [{}].",
+                         server scope. Valid scopes: [{}].",
                         row.kind_id,
                         VALID_LOCATION_KINDS.join(", "),
                     ),
                     path: format!("trace_kind_definitions[{i}].location_kinds"),
                     span: None,
                     hint: Some(
-                        "a trace kind attaches at registered scopes (place_node, place_edge, …); \
-                         scopes are not modder-authorable today"
-                            .to_owned(),
+                        "choose a location kind from the closed set of server scopes".to_owned(),
                     ),
                     details: Some(serde_json::json!({
                         "invalid_scope": scope,
