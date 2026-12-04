@@ -67,6 +67,24 @@ extent_ref = ""
 source = "role_capability_write_gate"
 source_args_hash = ""
 
+[[actor_identities]]
+bundle_id = "role_capability_write_gate"
+entity_key = "region_dm"
+identity = "0000000000000000000000000000000000000000000000000000000000001246"
+role = "primary"
+
+[[actor_identities]]
+bundle_id = "role_capability_write_gate"
+entity_key = "party_dm"
+identity = "0000000000000000000000000000000000000000000000000000000000001247"
+role = "primary"
+
+[[actor_identities]]
+bundle_id = "role_capability_write_gate"
+entity_key = "empty_extent_dm"
+identity = "0000000000000000000000000000000000000000000000000000000000001248"
+role = "primary"
+
 [[role_definitions]]
 role_id = "role_capability_write_gate/dm"
 bundle_id = "role_capability_write_gate"

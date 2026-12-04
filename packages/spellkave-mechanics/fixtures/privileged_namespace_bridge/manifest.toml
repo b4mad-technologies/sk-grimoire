@@ -67,6 +67,24 @@ extent_ref = ""
 source = "privileged_namespace_bridge"
 source_args_hash = ""
 
+[[actor_identities]]
+bundle_id = "privileged_namespace_bridge"
+entity_key = "region_dm"
+identity = "0000000000000000000000000000000000000000000000000000000000001246"
+role = "primary"
+
+[[actor_identities]]
+bundle_id = "privileged_namespace_bridge"
+entity_key = "party_dm"
+identity = "0000000000000000000000000000000000000000000000000000000000001247"
+role = "primary"
+
+[[actor_identities]]
+bundle_id = "privileged_namespace_bridge"
+entity_key = "empty_extent_dm"
+identity = "0000000000000000000000000000000000000000000000000000000000001248"
+role = "primary"
+
 [[role_definitions]]
 role_id = "privileged_namespace_bridge/dm"
 bundle_id = "privileged_namespace_bridge"

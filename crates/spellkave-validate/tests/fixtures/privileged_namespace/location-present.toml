@@ -526,6 +526,24 @@ entity_key = "party_combat_probe"
 bundle_id = "role_capability_write_gate"
 name = "Party Combat Probe Actor"
 
+[[actor_identities]]
+entity_key = "region_dm"
+bundle_id = "role_capability_write_gate"
+identity = "0000000000000000000000000000000000000000000000000000000000001246"
+role = "primary"
+
+[[actor_identities]]
+entity_key = "party_dm"
+bundle_id = "role_capability_write_gate"
+identity = "0000000000000000000000000000000000000000000000000000000000001247"
+role = "primary"
+
+[[actor_identities]]
+entity_key = "empty_extent_dm"
+bundle_id = "role_capability_write_gate"
+identity = "0000000000000000000000000000000000000000000000000000000000001248"
+role = "primary"
+
 [[role_definitions]]
 role_id = "role_capability_write_gate/dm"
 bundle_id = "role_capability_write_gate"
