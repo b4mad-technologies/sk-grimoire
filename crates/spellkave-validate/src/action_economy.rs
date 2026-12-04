@@ -1436,18 +1436,13 @@ fn validate_combat_grid_blueprints(manifest: &Manifest, diags: &mut Vec<Diagnost
         .iter()
         .map(|b| b.bundle_id.as_str())
         .collect();
-    // Authored metric vocabulary: metric id -> declaring bundle. The core seeds
-    // ship with the module (`spatial::distance_metric::CORE_DISTANCE_METRICS`),
-    // so they resolve even when no manifest re-declares them.
-    let metric_bundle: BTreeMap<&str, &str> = spellkave_schema::CORE_DISTANCE_METRIC_IDS
+    // Authored metric vocabulary: metric id -> declaring bundle. The world
+    // server seeds no metric (sk-server ADR-0174); a metric of an already-live
+    // prior apply is admitted by the world-aware validation.
+    let metric_bundle: BTreeMap<&str, &str> = manifest
+        .distance_metric_definitions
         .iter()
-        .map(|id| (*id, "core"))
-        .chain(
-            manifest
-                .distance_metric_definitions
-                .iter()
-                .map(|row| (row.metric_id.as_str(), row.bundle_id.as_str())),
-        )
+        .map(|row| (row.metric_id.as_str(), row.bundle_id.as_str()))
         .collect();
     for row in &manifest.combat_grid_blueprints {
         if row.width == 0 || row.height == 0 {
@@ -1905,6 +1900,7 @@ mod tests {
     /// under test; everything else is inert.
     fn action_def(action_id: &str, bundle: &str, reaction: Option<&str>) -> ActionDefinitionRow {
         ActionDefinitionRow {
+            no_contact: false,
             action_id: action_id.to_owned(),
             bundle_id: bundle.to_owned(),
             required_capability: String::new(),
@@ -2065,6 +2061,7 @@ mod tests {
         combat_grid_blueprint_id: &str,
     ) -> SessionDefinitionRow {
         SessionDefinitionRow {
+            compound_intent: false,
             session_def_id: session_def_id.to_owned(),
             bundle_id: bundle.to_owned(),
             participants_pred: String::new(),
@@ -2369,6 +2366,7 @@ mod tests {
     fn sub_tick_session_round_duration_is_rejected() {
         let m = Manifest {
             session_definitions: vec![spellkave_schema::SessionDefinitionRow {
+                compound_intent: false,
                 session_def_id: "test/sub_tick".to_owned(),
                 bundle_id: "test".to_owned(),
                 participants_pred: String::new(),
@@ -2605,10 +2603,11 @@ mod tests {
         );
     }
 
-    /// ADR-0134 D-1: the three core metric ids resolve without any
-    /// `[[distance_metric_definitions]]` row in the manifest.
+    /// sk-server ADR-0174: the world server seeds no distance metric, so a
+    /// `core/` metric id needs a `[[distance_metric_definitions]]` row like
+    /// any other.
     #[test]
-    fn combat_grid_core_distance_metric_resolves_without_declaration() {
+    fn combat_grid_core_distance_metric_needs_a_declaration() {
         let mut m = Manifest {
             bundles: vec![bundle("core", &[])],
             affordance_templates: vec![aff(
@@ -2628,7 +2627,12 @@ mod tests {
         m.combat_grid_blueprints = vec![row];
         let mut diags = Vec::new();
         validate_action_economy(&m, &mut diags);
-        assert!(diags.is_empty(), "core metric must resolve, got {diags:?}");
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.message.contains("core/metric/chebyshev")),
+            "an undeclared core metric must be refused, got {diags:?}"
+        );
     }
 
     /// ADR-0134 D-3: a blueprint whose edge template reads no `occupants_at`

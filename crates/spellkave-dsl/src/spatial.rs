@@ -42,12 +42,46 @@ pub enum SpatialReferenceValidationError {
     InvalidPlaceNodeId { node_id: String },
     InvalidPlaceEdgeId { edge_id: u64 },
     InvalidH3Cell { value: String },
-    TacticalGridRejected { value: String },
     UnknownCoordinateKind { coordinate_kind_id: String },
 }
 
+/// How the `value` of a `Tile` is written: the closed encoding of an
+/// authored coordinate kind. The coordinate kind id is content; the world
+/// server and this validator read the encoding of its row, never the id
+/// (sk-server ADR-0174 D-2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TileEncoding {
+    /// A decimal, non-zero `u64` H3 cell id.
+    H3Cell,
+    /// A place node id, `<place_graph_id>/<local_id>`.
+    GraphLocal,
+}
+
+impl TileEncoding {
+    pub const ALL: [TileEncoding; 2] = [Self::H3Cell, Self::GraphLocal];
+
+    /// The wire string an authored `coordinate_kind_definitions.encoding` holds.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::H3Cell => "H3Cell",
+            Self::GraphLocal => "GraphLocal",
+        }
+    }
+
+    /// Parses an authored encoding; `None` for an unknown string.
+    pub fn parse(encoding: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|candidate| candidate.as_str() == encoding)
+    }
+}
+
+/// Validates a spatial reference before it is stored. `tile_encoding`
+/// resolves the coordinate kind of a `Tile` to the encoding of its authored
+/// row; a kind without a row is refused as unknown.
 pub fn validate_spatial_reference_for_insert(
     reference: &SpatialReference,
+    tile_encoding: impl Fn(&str) -> Option<TileEncoding>,
 ) -> Result<(), SpatialReferenceValidationError> {
     match reference {
         SpatialReference::PlaceNode(place_node) => validate_place_node_id(&place_node.node_id),
@@ -66,14 +100,11 @@ pub fn validate_spatial_reference_for_insert(
         SpatialReference::H3Cell(cell) => validate_h3_cell_value(cell.cell.to_string()),
         SpatialReference::Tile(tile) => {
             validate_non_empty_id("substrate_id", &tile.substrate_id)?;
-            match tile.coordinate_kind_id.as_str() {
-                "h3_cell" => validate_h3_cell_value(tile.value.clone()),
-                "graph_local" => validate_place_node_id(&tile.value),
-                "tactical_grid" => Err(SpatialReferenceValidationError::TacticalGridRejected {
-                    value: tile.value.clone(),
-                }),
-                other => Err(SpatialReferenceValidationError::UnknownCoordinateKind {
-                    coordinate_kind_id: other.to_string(),
+            match tile_encoding(&tile.coordinate_kind_id) {
+                Some(TileEncoding::H3Cell) => validate_h3_cell_value(tile.value.clone()),
+                Some(TileEncoding::GraphLocal) => validate_place_node_id(&tile.value),
+                None => Err(SpatialReferenceValidationError::UnknownCoordinateKind {
+                    coordinate_kind_id: tile.coordinate_kind_id.clone(),
                 }),
             }
         }

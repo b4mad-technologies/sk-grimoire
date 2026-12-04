@@ -34,6 +34,8 @@ version = "1.0.0"
 [[coordinate_kind_definitions]]
 bundle_id = "test_lab_live_on_demand_gatekeeper"
 coordinate_kind_id = "test_lab_live_on_demand_gatekeeper/cartesian"
+# No Tile names this kind; GraphLocal is the encoding of its place nodes.
+encoding = "GraphLocal"
 description = ""
 
 [[entities]]

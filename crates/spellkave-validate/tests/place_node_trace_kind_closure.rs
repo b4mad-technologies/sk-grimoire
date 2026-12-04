@@ -24,6 +24,7 @@ fn bundle_row() -> BundleRow {
 
 fn trace_kind_row(kind_id: &str) -> TraceKindDefinitionRow {
     TraceKindDefinitionRow {
+        kernel_role: String::new(),
         kind_id: kind_id.to_owned(),
         bundle_id: "patch".to_owned(),
         location_kinds: "place_node".to_owned(),
@@ -94,8 +95,9 @@ fn one_declared_kind_does_not_mask_a_sibling_undeclared_one() {
 }
 
 #[test]
-fn a_bootstrap_trace_kind_needs_no_manifest_declaration() {
-    // Bootstrap kinds such as `scrape_marks` need no authored declaration.
+fn a_former_bootstrap_trace_kind_needs_a_manifest_declaration() {
+    // sk-server ADR-0174: the world server seeds no trace kind, so
+    // `scrape_marks` needs an authored declaration like any other kind.
     let manifest = Manifest {
         schema_version: SchemaVersion::new(1, 0, 0),
         bundles: vec![bundle_row()],
@@ -103,5 +105,5 @@ fn a_bootstrap_trace_kind_needs_no_manifest_declaration() {
         ..Manifest::default()
     };
     let diags = validate_manifest(&manifest);
-    assert_eq!(place_node_trace_kind_codes(&diags), 0, "diags: {diags:?}");
+    assert_eq!(place_node_trace_kind_codes(&diags), 1, "diags: {diags:?}");
 }

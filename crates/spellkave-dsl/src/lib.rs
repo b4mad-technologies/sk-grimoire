@@ -33,7 +33,7 @@ pub use rng::{DeterministicRng, EvaluationRng};
 pub use spatial::{
     validate_h3_cell_value, validate_non_empty_id, validate_place_node_id,
     validate_spatial_reference_for_insert, H3CellRef, LocationDefinitionRef, PlaceEdgeRef,
-    PlaceNodeRef, SpatialReference, SpatialReferenceValidationError, TileRef,
+    PlaceNodeRef, SpatialReference, SpatialReferenceValidationError, TileEncoding, TileRef,
 };
 
 use std::collections::{BTreeMap, BTreeSet};

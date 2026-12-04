@@ -131,7 +131,7 @@ fn unbound_actor_refuses_a_place_graph_blueprint() {
 }
 
 #[test]
-fn authored_acts_reference_exact_genesis_capabilities_without_redeclaring_them() {
+fn authored_acts_reference_capabilities_of_the_core_fixture() {
     let mut m = Manifest::default();
     m.action_definitions.push(
         serde_json::from_value(json!({
@@ -140,24 +140,31 @@ fn authored_acts_reference_exact_genesis_capabilities_without_redeclaring_them()
         }))
         .unwrap(),
     );
+    // sk-server ADR-0174: no bootstrap capability catalog offline.
+    assert!(refused(&m, "MF-VAL-265"));
+    m.capability_definitions = core_capabilities();
     assert!(!refused(&m, "MF-VAL-265"));
     m.action_definitions[0].required_capability = "frontier.set_sttae".into();
     assert!(refused(&m, "MF-VAL-265"));
 }
 
+/// The capability catalog, content of the core fixture.
+fn core_capabilities() -> Vec<spellkave_schema::CapabilityDefinitionRow> {
+    spellkave_format::parse_manifest_fragment(include_str!(
+        "../../../packages/spellkave-mechanics/fixtures/core/base/affordances.toml"
+    ))
+    .expect("core affordances parse")
+    .capability_definitions
+}
+
 #[test]
 fn reconstructed_bootstrap_definitions_are_references_but_incoming_definitions_are_checked() {
-    let bootstrap = spellkave_format::parse_manifest(spellkave_schema::CORE_BOOTSTRAP_MANIFEST)
-        .unwrap()
-        .manifest;
     let mut incoming = Manifest::default();
     incoming.bundles.push(serde_json::from_value(json!({
         "bundle_id": "test", "display_name": "Test", "author": "test", "version": "1", "depends_on": ["core"]
     })).unwrap());
     let mut augmented = incoming.clone();
-    augmented
-        .capability_definitions
-        .extend(bootstrap.capability_definitions);
+    augmented.capability_definitions.extend(core_capabilities());
     let validate = |references: &Manifest, applying: &Manifest| {
         spellkave_validate::validate_manifest_with_world_for_apply(
             references,
