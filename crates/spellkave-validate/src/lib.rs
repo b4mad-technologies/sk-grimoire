@@ -38,6 +38,7 @@ pub mod metadata_attachments;
 pub mod npc_documents;
 pub mod numeric_dependencies;
 pub mod observation;
+mod place_node_admission;
 mod reference_scope;
 pub mod refs;
 pub use refs::roles::{
