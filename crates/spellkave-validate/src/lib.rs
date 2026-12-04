@@ -180,7 +180,7 @@ pub const MF_VAL_ITEM_DSL_SOURCE_PARSE: &str = "MF-VAL-318";
 pub const MF_VAL_SPATIAL_ENTRY_ACTION_SHAPE: &str = "MF-VAL-308";
 /// A non-steering author override is meaningless or internally contradictory.
 pub const MF_VAL_ACTION_NON_STEERING_SHAPE: &str = "MF-VAL-309";
-pub use area_shapes::MF_VAL_AREA_SHAPE_PARAMS;
+pub use area_shapes::{MF_VAL_AREA_SHAPE_PARAMS, MF_VAL_GRID_CELL_SHAPE};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

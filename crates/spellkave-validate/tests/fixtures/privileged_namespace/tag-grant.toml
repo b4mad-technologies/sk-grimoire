@@ -771,6 +771,7 @@ grid_edge_affordance_template_id = "core/affordance/traverse_open_portal"
 grid_edge_affordance_bindings_json = "{}"
 
 [[combat_grid_blueprints]]
+cell_shape_id = "core/area/cube"
 blueprint_id = "role_capability_write_gate/combat-grid"
 bundle_id = "role_capability_write_gate"
 width = 3

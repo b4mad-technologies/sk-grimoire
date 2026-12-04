@@ -299,6 +299,7 @@ description = "A broad non-admin extent used to prove read-only capability exten
 display_name = "Read-only Oversight"
 
 [[combat_grid_blueprints]]
+cell_shape_id = "core/area/cube"
 accepts_stacked_occupancy = true
 blueprint_id = "privileged_namespace_bridge/combat-grid"
 bundle_id = "privileged_namespace_bridge"

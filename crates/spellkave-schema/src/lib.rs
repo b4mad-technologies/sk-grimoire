@@ -1803,6 +1803,8 @@ pub struct CombatGridBlueprintRow {
     pub topology: String,
     #[serde(default = "default_grid_cell_size")]
     pub cell_size_m: f64,
+    /// Cube-geometry area shape stamped on every generated grid cell.
+    pub cell_shape_id: String,
     pub edge_affordance_template_id: String,
     #[serde(default = "default_empty_json_object")]
     pub edge_affordance_bindings_json: String,

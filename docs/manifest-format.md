@@ -334,6 +334,7 @@ Reusable session-grid authoring surface. Runtime opens still mint an ephemeral A
 | `accepts_stacked_occupancy` | no | `boolean` | `false` | ADR-0134 D-3: the kernel no longer vetoes a step onto an occupied cell; occupancy is a clause the edge template authors through `occupants_at(...)`. A blueprint whose `edge_affordance_template_id` template reads no `occupants_at` therefore lets actors stack, and the validator refuses that silently permissive shape (MF-VAL-333) unless the author states the intent here (the ADR-0027 D-1 `accepts_global_storm` pattern: intent lives in a manifest column, not in a no-op predicate). Default `false`. |
 | `blueprint_id` | yes | `string` |  |  |
 | `bundle_id` | yes | `string` |  |  |
+| `cell_shape_id` | yes | `string` |  | Cube-geometry area shape stamped on every generated grid cell. |
 | `cell_size_m` | no | `number` | `1.524` |  |
 | `description` | no | `string` |  | Authored description (#1968) — open string, never load-bearing. |
 | `distance_metric_id` | no | `string` or `null` |  | ADR-0134 D-1: `distance_metric_definition.metric_id` the minted grid measures pairwise node distances under (e.g. `core/metric/chebyshev` for SRD 5.2's "every square is 5 ft"). Omitted ⇒ Euclidean, the ADR-0053 D-2 formula. An unknown id is a validation error (MF-VAL-332). |

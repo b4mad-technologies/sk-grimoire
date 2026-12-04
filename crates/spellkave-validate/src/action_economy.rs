@@ -2043,6 +2043,7 @@ mod tests {
             width: 2,
             height: 2,
             topology: "4".to_owned(),
+            cell_shape_id: "core/area/cube".into(),
             cell_size_m: 1.524, // 5 ft, converted x0.3048
             edge_affordance_template_id: edge_template.to_owned(),
             edge_affordance_bindings_json: "{}".to_owned(),
