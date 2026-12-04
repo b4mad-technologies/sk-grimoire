@@ -1342,7 +1342,7 @@ fn validate_dsl_string_refs_in_manifest(
         );
     }
 
-    // Real session DSL owners; participants_pred is compiled by MF-VAL-392
+    // Real session DSL owners; participants_pred is compiled by MF-VAL-397
     // (action_economy) and policy identifiers stay opaque.
     for row in &manifest.session_definitions {
         for (field, source) in [
