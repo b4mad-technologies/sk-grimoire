@@ -1313,7 +1313,7 @@ ADR-0037 D-H: authored session template. Mirrors the live `session_definition` t
 | `initial_state` | no | `string` | `""` |  |
 | `legal_moves_csv` | no | `string` | `""` |  |
 | `on_terminate` | no | `string` | `""` |  |
-| `participants_pred` | no | `string` | `""` |  |
+| `participants_pred` | no | `string` | `""` | Optional Bool DSL predicate that each participant the caller directly controls must satisfy when a player opens the session, with that participant as the DSL `actor` subject. Empty = every participant is admitted. Only actor-subject reads are admitted (MF-VAL-398). |
 | `round_duration_ms` | no | `integer` | `0` | Fiction milliseconds to advance per rotation wrap. `0` = unbound. Positive values must be a whole number of configured world ticks. |
 | `session_def_id` | yes | `string` |  |  |
 | `stakes_required` | no | `string` | `""` |  |

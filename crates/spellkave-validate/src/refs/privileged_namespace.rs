@@ -293,6 +293,50 @@ mod tests {
     }
 
     #[test]
+    fn write_gate_fixture_preserves_dm_seats_and_scoped_grants() {
+        let manifest = fixture();
+        let bundle = "role_capability_write_gate";
+        for (actor, suffix, extent_kind, extent) in [
+            (
+                "region_dm",
+                "1246",
+                "place_graph",
+                "role_capability_write_gate/region",
+            ),
+            (
+                "party_dm",
+                "1247",
+                "party",
+                "role_capability_write_gate.party",
+            ),
+            ("empty_extent_dm", "1248", "", ""),
+        ] {
+            let identity = format!("{suffix:0>64}");
+            assert!(
+                manifest
+                    .actor_identities
+                    .iter()
+                    .any(|row| row.bundle_id == bundle
+                        && row.entity_key == actor
+                        && row.identity == identity
+                        && row.role == "primary"),
+                "{actor}"
+            );
+            assert!(
+                manifest
+                    .role_bindings
+                    .iter()
+                    .any(|row| row.bundle_id == bundle
+                        && row.subject == identity
+                        && row.role_id == "role_capability_write_gate/dm"
+                        && row.extent_kind_ref == extent_kind
+                        && row.extent_ref == extent),
+                "{actor}"
+            );
+        }
+    }
+
+    #[test]
     fn privileged_templates_warn_and_forged_binding_sources_fail() {
         let mut manifest = fixture();
         manifest.affordance_templates[0].capability_id = "frontier.despawn".into();
