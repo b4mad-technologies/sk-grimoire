@@ -765,7 +765,7 @@ pub fn validate_cross_row_refs_for_apply(
     validate_frame_write_ordinal_uniqueness(manifest, diags);
     validate_self_reaction_resource_refs(manifest, &index, diags);
     validate_prompt_response_action_refs(manifest, &index, diags);
-    validate_claim_contention_outcome_refs(manifest, &index, live, diags);
+    validate_claim_contention_outcome_refs(manifest, applying_manifest, &index, live, diags);
     validate_condition_implies_refs(manifest, &index, diags);
     validate_condition_capability_refs(manifest, &index, diags);
     condition_extents::validate(manifest, live, diags);
@@ -3618,10 +3618,14 @@ fn root_value_type(expr: &Expression) -> Option<ValueType> {
 
 fn validate_claim_contention_outcome_refs(
     manifest: &Manifest,
+    applying_manifest: &Manifest,
     index: &RefIndex,
     live: Option<&LiveVocabulary>,
     diags: &mut Vec<Diagnostic>,
 ) {
+    let live_scope = live
+        .map(|live| BundleScope::build_with_live(applying_manifest, &live.dm.bundle_dependencies));
+    let scope = live_scope.as_ref().unwrap_or(&index.bundle_scope);
     for row in &manifest.condition_definitions {
         let outcome_id = row.claim_contended_outcome_id.as_str();
         if outcome_id.is_empty() {
@@ -3648,7 +3652,7 @@ fn validate_claim_contention_outcome_refs(
                 &path,
                 format!("unknown outcome template '{outcome_id}'"),
             )),
-            Some(bundle) if !index.bundle_scope.in_scope(&row.bundle_id, bundle) => {
+            Some(bundle) if !scope.in_scope(&row.bundle_id, bundle) => {
                 diags.push(diag_fatal(
                     MF_VAL_CROSS_BUNDLE_SCOPE,
                     &path,

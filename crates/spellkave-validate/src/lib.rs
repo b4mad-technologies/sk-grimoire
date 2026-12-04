@@ -3379,6 +3379,43 @@ mod tests {
     }
 
     #[test]
+    fn claim_contention_outcome_checks_installed_bundle_scope_for_headerless_delta() {
+        let mut delta = valid_poisoned_condition_manifest();
+        let row = &mut delta.condition_definitions[0];
+        row.condition_definition_id = "author/claim".to_owned();
+        row.bundle_id = "author".to_owned();
+        row.claim_lock = true;
+        row.claim_contended_outcome_id = "extra/contended".to_owned();
+
+        let mut live = refs::LiveVocabulary {
+            bundles: BTreeSet::from(["author".to_owned(), "extra".to_owned()]),
+            outcome_templates: BTreeMap::from([("extra/contended".to_owned(), "extra".to_owned())]),
+            ..Default::default()
+        };
+        live.dm.bundle_dependencies = BTreeMap::from([
+            ("author".to_owned(), BTreeSet::new()),
+            ("extra".to_owned(), BTreeSet::new()),
+        ]);
+        let diagnostics_at_path = |live: &refs::LiveVocabulary| {
+            validate_manifest_with_world_for_apply(&delta, &delta, &BTreeSet::new(), Some(live))
+                .into_iter()
+                .filter(|diag| {
+                    diag.path == "condition_definitions[author/claim].claim_contended_outcome_id"
+                })
+                .map(|diag| diag.code)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            diagnostics_at_path(&live),
+            [refs::MF_VAL_CROSS_BUNDLE_SCOPE]
+        );
+        live.dm
+            .bundle_dependencies
+            .insert("author".to_owned(), BTreeSet::from(["extra".to_owned()]));
+        assert!(diagnostics_at_path(&live).is_empty());
+    }
+
+    #[test]
     fn condition_definition_unresolved_modifier_template_is_rejected() {
         let mut manifest = valid_poisoned_condition_manifest();
         manifest.modifier_templates.clear();
