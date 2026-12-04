@@ -182,6 +182,7 @@ pub const MF_VAL_SPATIAL_ENTRY_ACTION_SHAPE: &str = "MF-VAL-308";
 /// A non-steering author override is meaningless or internally contradictory.
 pub const MF_VAL_ACTION_NON_STEERING_SHAPE: &str = "MF-VAL-309";
 pub use area_shapes::{MF_VAL_AREA_SHAPE_PARAMS, MF_VAL_GRID_CELL_SHAPE};
+pub use place_node_admission::MF_VAL_PLACE_NODE_EXTENT_REQUIRED;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -936,6 +937,10 @@ fn validate_typed_manifest_rows(
             ));
         }
     }
+    // Capability and extent kind definitions above create owned vocabulary.
+    // The server's staged validate_definition_bundles requires an incoming
+    // header or a surviving mod_bundle row even for "core". The reference
+    // checks below retain the implicit core baseline for standalone manifests.
     bundles.insert("core");
     for (kind, role, bundle) in manifest
         .role_definitions
