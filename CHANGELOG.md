@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Retired the `Manual.DropItem` condition-hook event path.
+- MF-VAL-399 requires grid cell shapes to come from the blueprint's bundle or
+  its explicit dependency closure. Add `core` as a dependency for grids using
+  a core shape when it is outside the existing closure.
+- Manifest deltas accept `object_state` retractions keyed by the canonical
+  JSON array of `entity_key` and `state_id`.
+
 - Manifest validation reports MF-VAL-405 for unknown `frontier.` capability
   IDs. The server recognizes 17 fixed IDs and `frontier.bind.<role_id>`.
 - MF-VAL-406 rejects either retired session grid edge key, including an empty

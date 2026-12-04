@@ -334,7 +334,7 @@ Reusable session-grid authoring surface. Runtime opens still mint an ephemeral A
 | `accepts_stacked_occupancy` | no | `boolean` | `false` | ADR-0134 D-3: the kernel no longer vetoes a step onto an occupied cell; occupancy is a clause the edge template authors through `occupants_at(...)`. A blueprint whose `edge_affordance_template_id` template reads no `occupants_at` therefore lets actors stack, and the validator refuses that silently permissive shape (MF-VAL-333) unless the author states the intent here (the ADR-0027 D-1 `accepts_global_storm` pattern: intent lives in a manifest column, not in a no-op predicate). Default `false`. |
 | `blueprint_id` | yes | `string` |  |  |
 | `bundle_id` | yes | `string` |  |  |
-| `cell_shape_id` | yes | `string` |  | Cube-geometry area shape stamped on every generated grid cell. |
+| `cell_shape_id` | yes | `string` |  | Cube-geometry area shape stamped on every generated grid cell. The shape must belong to this bundle or a transitive `depends_on` bundle. |
 | `cell_size_m` | no | `number` | `1.524` |  |
 | `description` | no | `string` |  | Authored description (#1968) — open string, never load-bearing. |
 | `distance_metric_id` | no | `string` or `null` |  | ADR-0134 D-1: `distance_metric_definition.metric_id` the minted grid measures pairwise node distances under (e.g. `core/metric/chebyshev` for SRD 5.2's "every square is 5 ft"). Omitted ⇒ Euclidean, the ADR-0053 D-2 formula. An unknown id is a validation error (MF-VAL-332). |
@@ -1201,7 +1201,7 @@ A dialogue prompt contract (ADR-0142). The locality fields mirror those on [`Aff
 
 `[[retractions]]`, schema type `RetractionRow`.
 
-ADR-0085 D-6: one authored deletion tombstone. `row_kind` selects which commit-time cascade resolves `authored_key`; `authored_key` is the exact natural/provenance key the corresponding live table already stores (for `row_kind = "entity"`, this is `manifest_authored_entity.manifest_key`, i.e. `"{bundle_id}:{entity_key}"`. `spellkave-validate` checks the retraction vocabulary (`SUPPORTED_RETRACTION_ROW_KINDS` in `crates/spellkave-validate/src/retractions.rs`) and rejects any other `row_kind` Fatal rather than silently accepting a tombstone the server cannot execute.
+Authored deletion tombstone (ADR-0085 D-6). `row_kind` selects the commit-time cascade and `authored_key` identifies the authored row. For `entity`, use `manifest_authored_entity.manifest_key` (`"{bundle_id}:{entity_key}"`). For `object_state`, use the canonical JSON array `["entity_key","state_id"]` emitted by `row_identity::row_key_of`. `spellkave-validate` rejects row kinds outside `SUPPORTED_RETRACTION_ROW_KINDS`.
 
 | Field | Required | Type | Default | Description |
 |---|---|---|---|---|

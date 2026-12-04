@@ -40,6 +40,8 @@ pub const SUPPORTED_RETRACTION_ROW_KINDS: &[&str] = &[
     "role_definition",
     "role_aggregation",
     "entity",
+    // The canonical JSON tuple from spellkave_schema::row_identity::row_key_of.
+    "object_state",
     "outcome_graph",
     "outcome_graph_node",
     "outcome_graph_edge",
@@ -111,7 +113,7 @@ fn fatal(code: &str, path: &str, message: String) -> Diagnostic {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use spellkave_schema::RetractionRow;
+    use spellkave_schema::{row_identity::row_key_of, RetractionRow};
 
     fn manifest_with(rows: Vec<RetractionRow>) -> Manifest {
         Manifest {
@@ -155,6 +157,22 @@ mod tests {
         let mut diags = Vec::new();
         validate_retractions(&manifest, &mut diags);
         assert!(diags.is_empty(), "valid entity retraction: {diags:?}");
+    }
+
+    #[test]
+    fn object_state_retraction_accepts_the_canonical_row_key() {
+        let state = serde_json::json!({
+            "bundle_id": "testpack",
+            "entity_key": "testpack/guard_1",
+            "state_id": "core/hp"
+        });
+        let manifest = manifest_with(vec![RetractionRow {
+            row_kind: "object_state".into(),
+            authored_key: row_key_of("object_state", &state).unwrap(),
+        }]);
+        let mut diags = Vec::new();
+        validate_retractions(&manifest, &mut diags);
+        assert!(diags.is_empty(), "valid object_state retraction: {diags:?}");
     }
 
     /// #1968 B-9 (g1-satellite-cascade-upsert D-5): one acceptance test per

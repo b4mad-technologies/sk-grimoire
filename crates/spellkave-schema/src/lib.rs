@@ -700,15 +700,12 @@ impl Default for Manifest {
     }
 }
 
-/// ADR-0085 D-6: one authored deletion tombstone. `row_kind` selects which
-/// commit-time cascade resolves `authored_key`; `authored_key` is the exact
-/// natural/provenance key the corresponding live table already stores (for
-/// `row_kind = "entity"`, this is `manifest_authored_entity.manifest_key`,
-/// i.e. `"{bundle_id}:{entity_key}"`. `spellkave-validate` checks the retraction
-/// vocabulary (`SUPPORTED_RETRACTION_ROW_KINDS` in
-/// `crates/spellkave-validate/src/retractions.rs`) and rejects any other
-/// `row_kind` Fatal rather than silently accepting a tombstone the server
-/// cannot execute.
+/// Authored deletion tombstone (ADR-0085 D-6). `row_kind` selects the commit-time
+/// cascade and `authored_key` identifies the authored row. For `entity`, use
+/// `manifest_authored_entity.manifest_key` (`"{bundle_id}:{entity_key}"`).
+/// For `object_state`, use the canonical
+/// JSON array `["entity_key","state_id"]` emitted by `row_identity::row_key_of`.
+/// `spellkave-validate` rejects row kinds outside `SUPPORTED_RETRACTION_ROW_KINDS`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RetractionRow {
@@ -1820,6 +1817,7 @@ pub struct CombatGridBlueprintRow {
     #[serde(default = "default_grid_cell_size")]
     pub cell_size_m: f64,
     /// Cube-geometry area shape stamped on every generated grid cell.
+    /// The shape must belong to this bundle or a transitive `depends_on` bundle.
     pub cell_shape_id: String,
     pub edge_affordance_template_id: String,
     #[serde(default = "default_empty_json_object")]
@@ -3114,7 +3112,6 @@ pub const ALL_EVENT_KIND_PATHS: &[&str] = &[
     "Tick",
     "Manual.CreateEntity",
     "Manual.ManifestApplied",
-    "Manual.DropItem",
     "Manual.ClockAdvance",
     "Manual.PaceTime",
     "Manual.SpawnEntityDefinition",
@@ -3212,7 +3209,7 @@ mod tests {
 
     #[test]
     fn retired_manual_events_have_no_hooks_or_composers() {
-        for kind in ["Manual.MoveEntity", "Manual.TakeItem"] {
+        for kind in ["Manual.MoveEntity", "Manual.TakeItem", "Manual.DropItem"] {
             assert!(!ALL_EVENT_KIND_PATHS.contains(&kind));
             assert!(!composer_registrations()
                 .iter()
