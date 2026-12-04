@@ -285,6 +285,7 @@ fn manipulation_manifest(tags: &str) -> Manifest {
         movement_cost_expression_source: String::new(),
     });
     m.action_definitions.push(ActionDefinitionRow {
+        no_contact: false,
         action_id: "core/manipulate/affordance".to_owned(),
         bundle_id: "core".to_owned(),
         required_capability: "core/manipulate".to_owned(),
@@ -307,6 +308,7 @@ fn manipulation_manifest(tags: &str) -> Manifest {
         spends_channel: None,
     });
     m.action_definitions.push(ActionDefinitionRow {
+        no_contact: false,
         action_id: "core/manipulate".to_owned(),
         bundle_id: "core".to_owned(),
         required_capability: "core/manipulate".to_owned(),
@@ -1253,6 +1255,7 @@ fn hp_resource(bundle: &str) -> ResourceDefinitionRow {
 
 fn self_reaction_action(bundle: &str, action_id: &str, on_success: &str) -> ActionDefinitionRow {
     ActionDefinitionRow {
+        no_contact: false,
         action_id: action_id.to_owned(),
         bundle_id: bundle.to_owned(),
         required_capability: String::new(),
@@ -2006,6 +2009,7 @@ fn self_reaction_driver_fixture_validates() {
 
 fn free_self_action(bundle: &str, action_id: &str, on_success: &str) -> ActionDefinitionRow {
     ActionDefinitionRow {
+        no_contact: false,
         action_id: action_id.to_owned(),
         bundle_id: bundle.to_owned(),
         required_capability: String::new(),
@@ -2376,7 +2380,7 @@ fn communication_action_missing_speech_act_descriptor_warns() {
         .iter_mut()
         .find(|row| row.action_id == "core/manipulate")
         .expect("base manipulation action exists")
-        .required_capability = "core/communicate".to_owned();
+        .no_contact = true;
 
     let diags = validate_manifest(&m);
     let warnings: Vec<_> = diags
@@ -3991,6 +3995,15 @@ fn formula_unresolved_stat_trusts_when_closure_incomplete_offline() {
 }
 
 // roles-as-content: offline vocabulary and live admission are different oracles.
+/// The standard roles, content of the core fixture (sk-server ADR-0174: no
+/// longer part of the bootstrap manifest).
+fn core_roles() -> Manifest {
+    spellkave_format::parse_manifest_fragment(include_str!(
+        "../../../packages/spellkave-mechanics/fixtures/core/base/roles.toml"
+    ))
+    .expect("core roles parse")
+}
+
 fn role_content_manifest() -> Manifest {
     let mut manifest = base_manifest();
     manifest.bundles[0].bundle_id = "house_rules".into();
@@ -4033,7 +4046,7 @@ fn role_content_missing_capability_and_empty_aggregation_fail_closed() {
 }
 
 #[test]
-fn role_content_offline_standard_role_needs_no_core_fixture() {
+fn role_content_offline_standard_role_needs_the_core_fixture() {
     let mut manifest = role_content_manifest();
     manifest.bundles[0].bundle_id = "elven_mini".into();
     manifest.role_definitions.clear();
@@ -4045,9 +4058,11 @@ fn role_content_offline_standard_role_needs_no_core_fixture() {
             description: "Authored addition.".into(),
             capability_ids: vec!["frontier.read_hidden".into()],
         });
-    assert!(!validate_manifest(&manifest)
+    // Offline, `dm` is no bootstrap role any more: without the core roles
+    // the aggregation names an unknown role.
+    assert!(validate_manifest(&manifest)
         .iter()
-        .any(|d| matches!(d.code.as_str(), "MF-VAL-364" | "MF-VAL-366" | "MF-VAL-368")));
+        .any(|d| matches!(d.code.as_str(), "MF-VAL-366" | "MF-VAL-368")));
     let live = LiveVocabulary::default();
     let diagnostics = validate_manifest_with_world(&manifest, &BTreeSet::new(), Some(&live));
     assert!(diagnostics.iter().any(|d| d.code == "MF-VAL-366"));
@@ -4058,13 +4073,11 @@ fn role_content_offline_standard_role_needs_no_core_fixture() {
 fn role_content_foreign_takeover_refuses_but_same_owner_update_is_allowed() {
     let mut manifest = role_content_manifest();
     manifest.role_definitions[0].role_id = "dm".into();
-    assert!(validate_manifest(&manifest)
-        .iter()
-        .any(|d| d.code == "MF-VAL-367"));
+    let live = LiveVocabulary::from_manifest(&core_roles());
+    let validate = |m: &Manifest| validate_manifest_with_world(m, &BTreeSet::new(), Some(&live));
+    assert!(validate(&manifest).iter().any(|d| d.code == "MF-VAL-367"));
     manifest.role_definitions[0].bundle_id = "core".into();
-    assert!(!validate_manifest(&manifest)
-        .iter()
-        .any(|d| d.code == "MF-VAL-367"));
+    assert!(!validate(&manifest).iter().any(|d| d.code == "MF-VAL-367"));
 }
 
 #[test]
@@ -4185,7 +4198,8 @@ fn role_binding_requires_live_or_prospective_role_in_bundle_scope() {
         .iter()
         .any(|d| d.code == "MF-VAL-369"));
     manifest.role_bindings[0].role_id = "dm".into();
-    assert!(!validate_manifest(&manifest)
+    // Offline, `dm` is no bootstrap role any more (sk-server ADR-0174).
+    assert!(validate_manifest(&manifest)
         .iter()
         .any(|d| d.code == "MF-VAL-369"));
     assert!(validate_manifest_with_world(
@@ -4195,13 +4209,10 @@ fn role_binding_requires_live_or_prospective_role_in_bundle_scope() {
     )
     .iter()
     .any(|d| d.code == "MF-VAL-369"));
-    let bootstrap = spellkave_format::parse_manifest(spellkave_schema::CORE_BOOTSTRAP_MANIFEST)
-        .unwrap()
-        .manifest;
     assert!(!validate_manifest_with_world(
         &manifest,
         &BTreeSet::new(),
-        Some(&LiveVocabulary::from_manifest(&bootstrap))
+        Some(&LiveVocabulary::from_manifest(&core_roles()))
     )
     .iter()
     .any(|d| d.code == "MF-VAL-369"));

@@ -25,7 +25,22 @@ break_reason = "Author accepted the breach"
 
 #[test]
 fn warden_is_an_elective_proposal_without_automatic_break_authority() {
-    let manifest: Manifest = toml::from_str(spellkave_schema::CORE_BOOTSTRAP_MANIFEST).unwrap();
+    // The capability catalog and roles are content of the core fixture
+    // (sk-server ADR-0174), no longer of the bootstrap manifest.
+    let core = |file: &str| -> Manifest {
+        toml::from_str(&format!(
+            "schema_version = \"1.0.0\"\n{}",
+            std::fs::read_to_string(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../packages/spellkave-mechanics/fixtures/core/base")
+                    .join(file),
+            )
+            .unwrap()
+        ))
+        .unwrap()
+    };
+    let mut manifest = core("affordances.toml");
+    manifest.role_definitions = core("roles.toml").role_definitions;
     assert!(manifest
         .capability_definitions
         .iter()

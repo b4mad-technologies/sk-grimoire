@@ -15,9 +15,7 @@ pub const MF_VAL_TRACE_KIND_LOCATION_KIND: &str = "MF-VAL-251";
 /// A place-node trace names an unknown trace kind in the available vocabulary.
 pub const MF_VAL_PLACE_NODE_TRACE_KIND: &str = "MF-VAL-320";
 
-pub use spellkave_schema::seed_vocabulary::{
-    CORE_SCOPE_IDS as VALID_LOCATION_KINDS, CORE_TRACE_KIND_IDS as BOOTSTRAP_TRACE_KINDS,
-};
+pub use spellkave_schema::seed_vocabulary::CORE_SCOPE_IDS as VALID_LOCATION_KINDS;
 
 /// Validate the `[[trace_kind_definitions]]` section.
 pub fn validate_trace_kind_definitions(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
@@ -103,7 +101,6 @@ pub fn validate_place_node_trace_kind_closure(manifest: &Manifest, diags: &mut V
         .trace_kind_definitions
         .iter()
         .map(|row| row.kind_id.as_str())
-        .chain(BOOTSTRAP_TRACE_KINDS.iter().copied())
         .collect();
     for (i, row) in manifest.place_node_traces.iter().enumerate() {
         if !declared_kinds.contains(row.trace_kind_id.as_str()) {
@@ -112,9 +109,8 @@ pub fn validate_place_node_trace_kind_closure(manifest: &Manifest, diags: &mut V
                 &format!("place_node_traces[{i}].trace_kind_id"),
                 format!(
                     "place_node_trace '{}' references unknown trace_kind_id '{}' (no matching \
-                     trace_kind_definitions row in this manifest, and not one of the bootstrap \
-                     TRACE_KINDS — a kind from an already-live prior apply is admitted \
-                     separately, at commit)",
+                     trace_kind_definitions row in this manifest — a kind from an \
+                     already-live prior apply is admitted separately, at commit)",
                     row.node_id, row.trace_kind_id
                 ),
             ));
@@ -136,6 +132,7 @@ mod tests {
 
     fn row(kind_id: &str, location_kinds: &str) -> TraceKindDefinitionRow {
         TraceKindDefinitionRow {
+            kernel_role: String::new(),
             kind_id: kind_id.into(),
             bundle_id: "phandelver".into(),
             location_kinds: location_kinds.into(),
@@ -264,8 +261,9 @@ mod tests {
     }
 
     #[test]
-    fn place_node_trace_referencing_a_bootstrap_kind_needs_no_declaration() {
-        // Bootstrap kinds such as `scrape_marks` need no authored declaration.
+    fn place_node_trace_referencing_a_former_bootstrap_kind_needs_a_declaration() {
+        // sk-server ADR-0174: the world server seeds no trace kind, so
+        // `scrape_marks` needs an authored declaration like any other kind.
         let manifest = Manifest {
             place_node_traces: vec![place_node_trace("phandelver/cellar", "scrape_marks")],
             ..Manifest::default()
@@ -273,8 +271,8 @@ mod tests {
         let mut diags = Vec::new();
         validate_place_node_trace_kind_closure(&manifest, &mut diags);
         assert!(
-            diags.is_empty(),
-            "a bootstrap trace kind needs no manifest declaration: {diags:?}"
+            diags.iter().any(|d| d.code == MF_VAL_PLACE_NODE_TRACE_KIND),
+            "an undeclared trace kind must be refused: {diags:?}"
         );
     }
 }

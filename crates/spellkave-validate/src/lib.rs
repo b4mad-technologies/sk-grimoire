@@ -129,8 +129,10 @@ pub use refs::{
 };
 // ADR-0101 D-1/D-5 (movement-defaults-modes-terrain-cost).
 pub use refs::{
+    AREA_GEOMETRIES, MF_VAL_AREA_SHAPE_GEOMETRY, MF_VAL_COORDINATE_KIND_ENCODING,
     MF_VAL_MOVEMENT_DEFAULT_BINDING_COVERAGE, MF_VAL_MOVEMENT_MODE_BINDING_CONFLICT,
-    MF_VAL_MOVEMENT_MODE_TEMPLATE_REPEATED, MF_VAL_PLACE_NICHE_ATTACHMENT,
+    MF_VAL_MOVEMENT_MODE_TEMPLATE_REPEATED, MF_VAL_NICHE_PROVIDER, MF_VAL_PLACE_NICHE_ATTACHMENT,
+    NICHE_PROVIDERS,
 };
 
 use locality::LocalityClass;
@@ -168,6 +170,10 @@ pub const MF_VAL_STACKABLE_QUANTITY: &str = "MF-VAL-339";
 pub const MF_VAL_AFFORDANCE_RANGE: &str = "MF-VAL-346";
 pub const MF_VAL_REACHABILITY_PARITY: &str = "MF-VAL-347";
 pub const MF_VAL_LONG_ACTION_PROMOTION: &str = "MF-VAL-302";
+/// An action that costs more than the promotion threshold names the session
+/// definition it promotes to; the world server has no default (sk-server
+/// ADR-0174). → **Fatal**.
+pub const MF_VAL_LONG_ACTION_SESSION_REQUIRED: &str = "MF-VAL-395";
 /// Item DSL-source slot failed a macro-aware int-expression parse (#2218).
 pub const MF_VAL_ITEM_DSL_SOURCE_PARSE: &str = "MF-VAL-318";
 /// Node-entry action bindings must be paired and node-anchored.
@@ -408,11 +414,18 @@ fn validate_long_action_promotion(manifest: &Manifest, diags: &mut Vec<Diagnosti
         if row.cost_time_ms <= 5_000 {
             continue;
         }
-        let promotion_target = if row.session_def_id.is_empty() {
-            "core/long_running_action"
-        } else {
-            row.session_def_id.as_str()
-        };
+        if row.session_def_id.is_empty() {
+            diags.push(fatal(
+                MF_VAL_LONG_ACTION_SESSION_REQUIRED,
+                "action_definitions.session_def_id",
+                format!(
+                    "action_definition '{}' costs {} ms and promotes to a session, but names no session_def_id",
+                    row.action_id, row.cost_time_ms
+                ),
+            ));
+            continue;
+        }
+        let promotion_target = row.session_def_id.as_str();
         diags.push(Diagnostic {
             code: MF_VAL_LONG_ACTION_PROMOTION.into(),
             severity: Severity::Warning,
@@ -3797,7 +3810,9 @@ mod tests {
         validate_long_action_promotion(&manifest, &mut diagnostics);
         assert!(diagnostics.is_empty());
 
-        manifest.action_definitions = vec![action_with_cost(5_001)];
+        let mut action = action_with_cost(5_001);
+        action.session_def_id = "house/long_work".into();
+        manifest.action_definitions = vec![action];
         validate_long_action_promotion(&manifest, &mut diagnostics);
         assert_eq!(diagnostics.len(), 1);
         let warning = &diagnostics[0];
@@ -3806,8 +3821,21 @@ mod tests {
         assert_eq!(warning.path, "action_definitions.cost_time_ms");
         assert_eq!(
             warning.details.as_ref().unwrap()["promotion_target"],
-            "core/long_running_action"
+            "house/long_work"
         );
+    }
+
+    #[test]
+    fn a_long_action_without_a_session_definition_is_refused() {
+        let manifest = Manifest {
+            action_definitions: vec![action_with_cost(5_001)],
+            ..Manifest::default()
+        };
+        let mut diagnostics = Vec::new();
+        validate_long_action_promotion(&manifest, &mut diagnostics);
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].code, MF_VAL_LONG_ACTION_SESSION_REQUIRED);
+        assert_eq!(diagnostics[0].severity, Severity::Fatal);
     }
 
     #[test]

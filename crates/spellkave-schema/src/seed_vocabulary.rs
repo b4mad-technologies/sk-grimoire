@@ -21,35 +21,6 @@ seed_vocabulary! {
     ("any", "scope: applies to any addressable row"),
 }
 
-// Trace kind id, location kinds, payload schema and description, in seed order.
-seed_vocabulary! {
-    CORE_TRACE_KIND_SEEDS: (&str, &str, &str, &str), CORE_TRACE_KIND_IDS;
-    (
-        "scrape_marks",
-        "place_node,place_edge",
-        "",
-        "residual marks left by physical or narrative impact",
-    ),
-    (
-        "scent",
-        "place_node,place_edge",
-        "",
-        "olfactory residue carried through nearby spaces",
-    ),
-    (
-        "smoke",
-        "place_node,place_edge",
-        "",
-        "smoke haze suitable for visibility and tracing fixtures",
-    ),
-    (
-        "handled_item",
-        "place_node",
-        r#"{"action":"string"}"#,
-        "runtime memory that an actor handled an item at a place",
-    ),
-}
-
 /// The sole effect primitive admitted for ambient autonomy (ADR-0004 D-2).
 pub const AUTONOMY_ELIGIBLE_PRIMITIVES: &[&str] = &["InscribeTraceCluster"];
 

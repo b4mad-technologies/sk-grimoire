@@ -502,6 +502,7 @@ bundle_id = "privileged_namespace_bridge"
 description = "Targets that can be marked by the authored DM write-gate action."
 display_name = "DM Markable"
 niche_id = "privileged_namespace_bridge/markable"
+provider = "place"
 predicate_source = ""
 
 [[object_state_definitions]]

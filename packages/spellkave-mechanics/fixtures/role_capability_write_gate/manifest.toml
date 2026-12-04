@@ -502,6 +502,7 @@ bundle_id = "role_capability_write_gate"
 description = "Targets that can be marked by the authored DM write-gate action."
 display_name = "DM Markable"
 niche_id = "role_capability_write_gate/markable"
+provider = "place"
 predicate_source = ""
 
 [[object_state_definitions]]
