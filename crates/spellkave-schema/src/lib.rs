@@ -2165,6 +2165,15 @@ pub struct RollTableEntryRow {
     pub result_ref: String,
 }
 
+/// Selects whose conditions can apply this modifier target to an action roll.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum RollAxis {
+    /// Rolls against the bearer.
+    Target,
+    /// Rolls made by the bearer.
+    Actor,
+}
+
 /// Authoring shape for `modifier_target_definition` (Item 15 / Issue #314).
 ///
 /// Modders add new composition-axis vocabulary by writing
@@ -2182,6 +2191,10 @@ pub struct ModifierTargetDefinitionRow {
     /// unknown values.
     pub shape: String,
     pub display_name: String,
+    /// Routes this modifier target to action rolls for the selected bearer.
+    /// Omit for no roll routing. Reference-shaped targets cannot set an axis.
+    #[serde(default)]
+    pub roll_axis: Option<RollAxis>,
     /// Authored description (#1968) — open string, never load-bearing.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,

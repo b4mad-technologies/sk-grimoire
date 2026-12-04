@@ -3339,6 +3339,7 @@ mod tests {
 
         manifest.outcome_templates.push(OutcomeTemplateRow {
             bundle_id: "extra".to_owned(),
+            outcome_expression_source: "invoke_outcome_graph('extra/other')".to_owned(),
             ..outcome_template_row("extra/contended", "")
         });
         manifest.condition_definitions[0].claim_lock = true;
@@ -3351,29 +3352,43 @@ mod tests {
         manifest.condition_definitions[0].claim_lock = false;
         assert_eq!(
             diagnostics_at_path(&manifest),
-            [MF_VAL_CLAIM_CONTENTION_REQUIRES_LOCK]
+            [
+                MF_VAL_CLAIM_CONTENTION_REQUIRES_LOCK,
+                refs::MF_VAL_CLAIM_CONTENTION_REQUIRES_ARBITRATE,
+            ]
         );
 
         manifest.condition_definitions[0].claim_lock = true;
+        assert_eq!(
+            diagnostics_at_path(&manifest),
+            [refs::MF_VAL_CLAIM_CONTENTION_REQUIRES_ARBITRATE]
+        );
+        manifest.outcome_templates[0].outcome_expression_source =
+            "arbitrate('extra/contention', 'target=guard', 'refuse=extra/refuse')".to_owned();
         assert!(diagnostics_at_path(&manifest).is_empty());
 
         let installed = Manifest {
             outcome_templates: std::mem::take(&mut manifest.outcome_templates),
             ..Manifest::default()
         };
-        let live = refs::LiveVocabulary::from_manifest(&installed);
-        let live_diagnostics_at_path = |manifest: &Manifest| {
-            validate_manifest_with_world(manifest, &BTreeSet::new(), Some(&live))
+        let mut live = refs::LiveVocabulary::from_manifest(&installed);
+        let live_diagnostics_at_path = |manifest: &Manifest, live: &refs::LiveVocabulary| {
+            validate_manifest_with_world(manifest, &BTreeSet::new(), Some(live))
                 .into_iter()
                 .filter(|diag| diag.path == path)
                 .map(|diag| diag.code)
                 .collect::<Vec<_>>()
         };
         assert_eq!(diagnostics_at_path(&manifest), [MF_VAL_FK_CLOSURE]);
-        assert!(live_diagnostics_at_path(&manifest).is_empty());
+        assert!(live_diagnostics_at_path(&manifest, &live).is_empty());
+        live.arbitrating_outcome_templates.clear();
+        assert_eq!(
+            live_diagnostics_at_path(&manifest, &live),
+            [refs::MF_VAL_CLAIM_CONTENTION_REQUIRES_ARBITRATE]
+        );
         manifest.bundles[0].depends_on.clear();
         assert_eq!(
-            live_diagnostics_at_path(&manifest),
+            live_diagnostics_at_path(&manifest, &live),
             [refs::MF_VAL_CROSS_BUNDLE_SCOPE]
         );
     }
@@ -3390,12 +3405,10 @@ mod tests {
         let mut live = refs::LiveVocabulary {
             bundles: BTreeSet::from(["author".to_owned(), "extra".to_owned()]),
             outcome_templates: BTreeMap::from([("extra/contended".to_owned(), "extra".to_owned())]),
+            arbitrating_outcome_templates: BTreeSet::from(["extra/contended".to_owned()]),
             ..Default::default()
         };
-        live.dm.bundle_dependencies = BTreeMap::from([
-            ("author".to_owned(), BTreeSet::new()),
-            ("extra".to_owned(), BTreeSet::new()),
-        ]);
+        live.dm.bundle_dependencies = BTreeMap::from([("extra".to_owned(), BTreeSet::new())]);
         let diagnostics_at_path = |live: &refs::LiveVocabulary| {
             validate_manifest_with_world_for_apply(&delta, &delta, &BTreeSet::new(), Some(live))
                 .into_iter()
@@ -3411,8 +3424,61 @@ mod tests {
         );
         live.dm
             .bundle_dependencies
+            .insert("author".to_owned(), BTreeSet::new());
+        assert_eq!(
+            diagnostics_at_path(&live),
+            [refs::MF_VAL_CROSS_BUNDLE_SCOPE]
+        );
+        live.dm
+            .bundle_dependencies
             .insert("author".to_owned(), BTreeSet::from(["extra".to_owned()]));
         assert!(diagnostics_at_path(&live).is_empty());
+    }
+
+    #[test]
+    fn modifier_roll_axis_is_closed_and_excludes_reference_targets() {
+        let mut reference = serde_json::json!({
+            "target_id": "core/roll",
+            "bundle_id": "core",
+            "shape": "Reference",
+            "display_name": "Roll",
+        });
+        let row: spellkave_schema::ModifierTargetDefinitionRow =
+            serde_json::from_value(reference.clone()).unwrap();
+        let axis_diagnostics = |row| {
+            validate_manifest(&Manifest {
+                modifier_target_definitions: vec![row],
+                ..Manifest::default()
+            })
+            .into_iter()
+            .filter(|diag| diag.code == refs::MF_VAL_REFERENCE_MODIFIER_ROLL_AXIS)
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(row.roll_axis, None);
+        assert!(axis_diagnostics(row).is_empty());
+        for (authored, axis) in [
+            ("Target", spellkave_schema::RollAxis::Target),
+            ("Actor", spellkave_schema::RollAxis::Actor),
+        ] {
+            reference["roll_axis"] = serde_json::json!(authored);
+            let mut row: spellkave_schema::ModifierTargetDefinitionRow =
+                serde_json::from_value(reference.clone()).unwrap();
+            assert_eq!(row.roll_axis, Some(axis));
+            let diagnostics = axis_diagnostics(row.clone());
+            assert_eq!(diagnostics.len(), 1);
+            assert_eq!(diagnostics[0].severity, Severity::Fatal);
+            assert_eq!(
+                diagnostics[0].path,
+                "modifier_target_definitions[core/roll].roll_axis"
+            );
+            row.shape = "Numeric".to_owned();
+            assert!(axis_diagnostics(row.clone()).is_empty());
+        }
+        reference["roll_axis"] = serde_json::json!("Other");
+        assert!(
+            serde_json::from_value::<spellkave_schema::ModifierTargetDefinitionRow>(reference)
+                .is_err()
+        );
     }
 
     #[test]
