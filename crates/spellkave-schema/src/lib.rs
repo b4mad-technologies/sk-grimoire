@@ -3075,6 +3075,7 @@ pub fn manifest_json_schema_pretty() -> Result<String, serde_json::Error> {
 pub const ALL_EVENT_KIND_PATHS: &[&str] = &[
     "Tick",
     "Manual.CreateEntity",
+    "Manual.ManifestApplied",
     "Manual.DropItem",
     "Manual.ClockAdvance",
     "Manual.PaceTime",
@@ -3161,6 +3162,15 @@ pub fn is_composer_registered(event_kind: &str, intent_kind: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn successful_manifest_apply_admits_side_effect_hooks() {
+        let kind = "Manual.ManifestApplied";
+        assert!(ALL_EVENT_KIND_PATHS.contains(&kind));
+        for intent in SIDE_EFFECT_INTENT_KINDS {
+            assert!(is_composer_registered(kind, intent));
+        }
+    }
 
     #[test]
     fn retired_manual_events_have_no_hooks_or_composers() {
