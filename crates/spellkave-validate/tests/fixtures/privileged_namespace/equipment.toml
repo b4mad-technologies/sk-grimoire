@@ -30,9 +30,7 @@ entity_definition_item_dsl_source = []
 entity_definition_initial_containment = []
 entity_definition_initial_equipment = []
 object_state_definition_tag = []
-role_definitions = []
 role_aggregations = []
-role_bindings = []
 capability_definition_tag = []
 tag_capability_grant = []
 niche_definition_tag = []
@@ -528,23 +526,55 @@ entity_key = "party_combat_probe"
 bundle_id = "role_capability_write_gate"
 name = "Party Combat Probe Actor"
 
-[[actor_identities]]
-entity_key = "region_dm"
+[[role_definitions]]
+role_id = "role_capability_write_gate/dm"
 bundle_id = "role_capability_write_gate"
-identity = "0000000000000000000000000000000000000000000000000000000000001246"
-role = "dm"
+display_name = "dm"
+description = "Scoped fixture authority."
+capability_ids = ["role_capability_write_gate/mark"]
 
-[[actor_identities]]
-entity_key = "party_dm"
+[[role_definitions]]
+role_id = "role_capability_write_gate/dm-read-only"
 bundle_id = "role_capability_write_gate"
-identity = "0000000000000000000000000000000000000000000000000000000000001247"
-role = "dm"
+display_name = "dm-read-only"
+description = "Scoped fixture authority."
+capability_ids = ["role_capability_write_gate/read_only_oversee"]
 
-[[actor_identities]]
-entity_key = "empty_extent_dm"
+[[role_bindings]]
+binding_id = "role_capability_write_gate/region_dm/dm"
 bundle_id = "role_capability_write_gate"
-identity = "0000000000000000000000000000000000000000000000000000000000001248"
-role = "dm"
+subject = "0000000000000000000000000000000000000000000000000000000000001246"
+role_id = "role_capability_write_gate/dm"
+extent_kind_ref = "place_graph"
+extent_ref = "role_capability_write_gate/region"
+description = "Fixture authority for region_dm."
+
+[[role_bindings]]
+binding_id = "role_capability_write_gate/region_dm/dm-read-only"
+bundle_id = "role_capability_write_gate"
+subject = "0000000000000000000000000000000000000000000000000000000000001246"
+role_id = "role_capability_write_gate/dm-read-only"
+extent_kind_ref = "place_graph"
+extent_ref = "role_capability_write_gate/broad_read_only"
+description = "Fixture authority for region_dm."
+
+[[role_bindings]]
+binding_id = "role_capability_write_gate/party_dm/dm"
+bundle_id = "role_capability_write_gate"
+subject = "0000000000000000000000000000000000000000000000000000000000001247"
+role_id = "role_capability_write_gate/dm"
+extent_kind_ref = "party"
+extent_ref = "role_capability_write_gate.party"
+description = "Fixture authority for party_dm."
+
+[[role_bindings]]
+binding_id = "role_capability_write_gate/empty_extent_dm/dm"
+bundle_id = "role_capability_write_gate"
+subject = "0000000000000000000000000000000000000000000000000000000000001248"
+role_id = "role_capability_write_gate/dm"
+extent_kind_ref = ""
+extent_ref = ""
+description = "Fixture authority for empty_extent_dm."
 
 [[actor_spatial_locations]]
 entity_key = "region_dm"
@@ -617,46 +647,6 @@ entity_key = "party_combat_probe"
 place_node_id = "role_capability_write_gate/region/room"
 bundle_id = "role_capability_write_gate"
 selection_path = "manifest:role_capability_write_gate/party_combat_probe"
-
-[[actor_capabilities]]
-actor_entity_key = "region_dm"
-capability_id = "role_capability_write_gate/mark"
-source = "role_capability_write_gate"
-source_args_hash = ""
-bundle_id = "role_capability_write_gate"
-extent_ref = "role_capability_write_gate/region"
-extent_kind_ref = "place_graph"
-elevation_class = ""
-
-[[actor_capabilities]]
-actor_entity_key = "region_dm"
-capability_id = "role_capability_write_gate/read_only_oversee"
-source = "role_capability_write_gate"
-source_args_hash = ""
-bundle_id = "role_capability_write_gate"
-extent_ref = "role_capability_write_gate/broad_read_only"
-extent_kind_ref = "place_graph"
-elevation_class = ""
-
-[[actor_capabilities]]
-actor_entity_key = "party_dm"
-capability_id = "role_capability_write_gate/mark"
-source = "role_capability_write_gate"
-source_args_hash = ""
-bundle_id = "role_capability_write_gate"
-extent_ref = "role_capability_write_gate.party"
-extent_kind_ref = "party"
-elevation_class = ""
-
-[[actor_capabilities]]
-actor_entity_key = "empty_extent_dm"
-capability_id = "role_capability_write_gate/mark"
-source = "role_capability_write_gate"
-source_args_hash = ""
-bundle_id = "role_capability_write_gate"
-extent_ref = ""
-extent_kind_ref = ""
-elevation_class = ""
 
 [[actor_capabilities]]
 actor_entity_key = "region_target"

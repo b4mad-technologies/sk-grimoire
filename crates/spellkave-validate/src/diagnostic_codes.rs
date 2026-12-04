@@ -238,6 +238,7 @@ pub const MANIFEST_DIAGNOSTIC_CODES: &[&str] = &[
     crate::refs::role_bindings::MF_VAL_BINDING_SUBJECT,
     crate::refs::role_bindings::MF_VAL_BINDING_PRIVILEGED_ROLE,
     crate::refs::role_bindings::MF_VAL_PRESENCE_IDENTITY_LABEL,
+    crate::refs::role_bindings::MF_VAL_AUTHORED_SEAT_KIND,
     crate::instance_owner::MF_VAL_INSTANCE_OWNER,
     crate::refs::place_seals::MF_VAL_SEAL_DM_BINDING,
     crate::refs::privileged_namespace::MF_VAL_PRIVILEGED_TEMPLATE_ESCALATION,
