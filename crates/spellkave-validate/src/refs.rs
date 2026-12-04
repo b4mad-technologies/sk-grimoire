@@ -534,6 +534,8 @@ pub struct LiveVocabulary {
     /// `affordance_template_participants.rs`) otherwise false-fatals when a
     /// delta redeclares a participant without repeating its template.
     pub affordance_templates: BTreeMap<String, String>,
+    /// Installed outcome template IDs and their owning bundles, for claim contention references.
+    pub outcome_templates: BTreeMap<String, String>,
 }
 
 /// Narrow reference facts needed by DM selection admission.
@@ -676,6 +678,11 @@ impl LiveVocabulary {
                 .entry(row.template_id.clone())
                 .or_insert_with(|| row.bundle_id.clone());
         }
+        for row in &manifest.outcome_templates {
+            live.outcome_templates
+                .entry(row.outcome_template_id.clone())
+                .or_insert_with(|| row.bundle_id.clone());
+        }
         live
     }
 }
@@ -758,7 +765,7 @@ pub fn validate_cross_row_refs_for_apply(
     validate_frame_write_ordinal_uniqueness(manifest, diags);
     validate_self_reaction_resource_refs(manifest, &index, diags);
     validate_prompt_response_action_refs(manifest, &index, diags);
-    validate_claim_contention_outcome_refs(manifest, &index, diags);
+    validate_claim_contention_outcome_refs(manifest, &index, live, diags);
     validate_condition_implies_refs(manifest, &index, diags);
     validate_condition_capability_refs(manifest, &index, diags);
     condition_extents::validate(manifest, live, diags);
@@ -3612,6 +3619,7 @@ fn root_value_type(expr: &Expression) -> Option<ValueType> {
 fn validate_claim_contention_outcome_refs(
     manifest: &Manifest,
     index: &RefIndex,
+    live: Option<&LiveVocabulary>,
     diags: &mut Vec<Diagnostic>,
 ) {
     for row in &manifest.condition_definitions {
@@ -3630,7 +3638,11 @@ fn validate_claim_contention_outcome_refs(
                 "claim_contended_outcome_id requires claim_lock = true".to_owned(),
             ));
         }
-        match index.outcome_templates.get(outcome_id) {
+        let template_bundle = index
+            .outcome_templates
+            .get(outcome_id)
+            .or_else(|| live.and_then(|live| live.outcome_templates.get(outcome_id)));
+        match template_bundle {
             None => diags.push(diag_fatal(
                 MF_VAL_FK_CLOSURE,
                 &path,

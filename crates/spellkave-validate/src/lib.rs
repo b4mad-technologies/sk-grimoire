@@ -3356,6 +3356,26 @@ mod tests {
 
         manifest.condition_definitions[0].claim_lock = true;
         assert!(diagnostics_at_path(&manifest).is_empty());
+
+        let installed = Manifest {
+            outcome_templates: std::mem::take(&mut manifest.outcome_templates),
+            ..Manifest::default()
+        };
+        let live = refs::LiveVocabulary::from_manifest(&installed);
+        let live_diagnostics_at_path = |manifest: &Manifest| {
+            validate_manifest_with_world(manifest, &BTreeSet::new(), Some(&live))
+                .into_iter()
+                .filter(|diag| diag.path == path)
+                .map(|diag| diag.code)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(diagnostics_at_path(&manifest), [MF_VAL_FK_CLOSURE]);
+        assert!(live_diagnostics_at_path(&manifest).is_empty());
+        manifest.bundles[0].depends_on.clear();
+        assert_eq!(
+            live_diagnostics_at_path(&manifest),
+            [refs::MF_VAL_CROSS_BUNDLE_SCOPE]
+        );
     }
 
     #[test]
