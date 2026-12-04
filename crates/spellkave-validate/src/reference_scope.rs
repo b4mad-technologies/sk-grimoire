@@ -4,8 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use spellkave_schema::Manifest;
 
-/// Map of bundle_id → transitively-reachable bundle_ids (including self and
-/// the implicit "core" baseline that admission always seeds first).
+/// Map of bundle_id → transitively reachable bundle_ids, including self.
 pub(crate) struct BundleScope {
     closure: BTreeMap<String, BTreeSet<String>>,
 }
@@ -15,9 +14,21 @@ impl BundleScope {
         Self::build_with_live(manifest, &BTreeMap::new())
     }
 
+    pub(crate) fn build_explicit(manifest: &Manifest) -> Self {
+        Self::build_closure(manifest, &BTreeMap::new(), false)
+    }
+
     pub(crate) fn build_with_live(
         manifest: &Manifest,
         live: &BTreeMap<String, BTreeSet<String>>,
+    ) -> Self {
+        Self::build_closure(manifest, live, true)
+    }
+
+    fn build_closure(
+        manifest: &Manifest,
+        live: &BTreeMap<String, BTreeSet<String>>,
+        include_implicit_core: bool,
     ) -> Self {
         // Incoming headers replace their own edges; other live headers are reference facts.
         let mut deps = live.clone();
@@ -30,17 +41,16 @@ impl BundleScope {
                 entry.insert(dep.clone());
             }
         }
-        // Implicit "core" baseline — admission always seeds it before any
-        // bundle's manifest applies. Treat every authored bundle as if it
-        // depended on "core" so refs into core's vocabulary do not trip the
-        // cross-bundle scope check.
-        all_bundles.insert("core".to_owned());
+        // Some rules still use the core vocabulary as an implicit baseline.
+        let implicit_core = include_implicit_core.then(|| "core".to_owned());
+        all_bundles.extend(implicit_core.iter().cloned());
 
         // Transitive closure (small graph; quadratic fixed-point is fine).
         let mut closure: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for bundle in &all_bundles {
             let mut reach: BTreeSet<String> = BTreeSet::new();
-            let mut frontier = vec![bundle.clone(), "core".to_owned()];
+            let mut frontier = vec![bundle.clone()];
+            frontier.extend(implicit_core.iter().cloned());
             while let Some(b) = frontier.pop() {
                 if reach.insert(b.clone()) {
                     frontier.extend(deps.get(&b).into_iter().flatten().cloned());
@@ -62,8 +72,8 @@ impl BundleScope {
     }
 
     /// The transitive `depends_on` closure of `owning_bundle` (including self
-    /// and the implicit `core` baseline), or `None` when the bundle is unknown
-    /// to this manifest (no `[[bundles]]` row). Used by the reset-boundary
+    /// and any implicit baseline), or `None` when the bundle is unknown.
+    /// Used by the reset-boundary
     /// existence tier to decide whether the full vocabulary is visible: a
     /// membership check may only reject an unknown token when every bundle in
     /// the closure is present in the manifest under validation (CR-12).

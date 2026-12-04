@@ -10,7 +10,7 @@ pub const MF_VAL_GRID_CELL_SHAPE: &str = "MF-VAL-399";
 
 pub fn validate_area_shape_params(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
     if !manifest.combat_grid_blueprints.is_empty() {
-        let scope = BundleScope::build(manifest);
+        let scope = BundleScope::build_explicit(manifest);
         let present: BTreeSet<_> = manifest
             .bundles
             .iter()
@@ -165,28 +165,63 @@ fn push(path: &str, message: &str, diags: &mut Vec<Diagnostic>) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn grid_requires_a_visible_cube_when_the_closure_is_supplied() {
-        let mut manifest: Manifest = serde_json::from_value(serde_json::json!({
+    fn grid_manifest() -> Manifest {
+        serde_json::from_value(serde_json::json!({
             "schema_version": "1.0.0",
-            "bundles": [{"bundle_id":"core","display_name":"Core","author":"test","version":"1"}],
-            "combat_grid_blueprints": [{"blueprint_id":"grid","bundle_id":"core","width":1,"height":1,"cell_shape_id":"tile","edge_affordance_template_id":"edge"}],
+            "bundles": [
+                {"bundle_id":"core","display_name":"Core","author":"test","version":"1"},
+                {"bundle_id":"maps","display_name":"Maps","author":"test","version":"1"},
+                {"bundle_id":"terrain","display_name":"Terrain","author":"test","version":"1","depends_on":["core"]}
+            ],
+            "combat_grid_blueprints": [{"blueprint_id":"grid","bundle_id":"maps","width":1,"height":1,"cell_shape_id":"tile","edge_affordance_template_id":"edge"}],
             "area_shape_definitions": [{"shape_id":"tile","bundle_id":"core","geometry":"Cube","parameter_schema_json":"{}"}]
-        })).unwrap();
-        let check = |m: &Manifest| {
-            let mut diags = vec![];
-            validate_area_shape_params(m, &mut diags);
-            diags.into_iter().any(|d| d.code == MF_VAL_GRID_CELL_SHAPE)
-        };
-        assert!(!check(&manifest));
+        })).unwrap()
+    }
+
+    fn grid_diagnostic(manifest: &Manifest) -> Option<Diagnostic> {
+        let mut diags = Vec::new();
+        validate_area_shape_params(manifest, &mut diags);
+        diags.into_iter().find(|d| d.code == MF_VAL_GRID_CELL_SHAPE)
+    }
+
+    #[test]
+    fn core_grid_cells_require_a_direct_or_transitive_dependency() {
+        let mut manifest = grid_manifest();
+        assert_eq!(
+            grid_diagnostic(&manifest).unwrap().path,
+            "combat_grid_blueprints[grid].cell_shape_id"
+        );
+        manifest.bundles[1].depends_on = vec!["core".into()];
+        assert!(grid_diagnostic(&manifest).is_none());
+        manifest.bundles[1].depends_on = vec!["terrain".into()];
+        assert!(grid_diagnostic(&manifest).is_none());
+    }
+
+    #[test]
+    fn grid_accepts_a_same_bundle_cube_and_defers_resolution_for_headerless_deltas() {
+        let mut manifest = grid_manifest();
+        manifest.area_shape_definitions[0].bundle_id = "maps".into();
+        assert!(grid_diagnostic(&manifest).is_none());
         manifest.area_shape_definitions[0].geometry = "Sphere".into();
-        assert!(check(&manifest));
+        assert!(grid_diagnostic(&manifest).is_some());
         manifest.area_shape_definitions.clear();
-        assert!(check(&manifest));
+        assert!(grid_diagnostic(&manifest).is_some());
         manifest.bundles.clear();
-        assert!(!check(&manifest));
+        assert!(grid_diagnostic(&manifest).is_none());
         manifest.combat_grid_blueprints[0].cell_shape_id.clear();
-        assert!(check(&manifest));
+        assert!(grid_diagnostic(&manifest).is_some());
+    }
+
+    #[test]
+    fn grid_defers_resolution_when_an_explicit_dependency_is_absent() {
+        let mut manifest = grid_manifest();
+        manifest.bundles.remove(0);
+        manifest.area_shape_definitions.clear();
+        assert!(grid_diagnostic(&manifest).is_some());
+        manifest.bundles[0].depends_on = vec!["core".into()];
+        assert!(grid_diagnostic(&manifest).is_none());
+        manifest.bundles[0].depends_on = vec!["terrain".into()];
+        assert!(grid_diagnostic(&manifest).is_none());
     }
 
     #[test]
