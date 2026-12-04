@@ -1762,6 +1762,11 @@ pub struct SessionDefinitionRow {
     /// automatic grid unless the reducer caller passes explicit grid extent.
     #[serde(default)]
     pub combat_grid_blueprint_id: String,
+    /// The session carries a compound intent: `mt_advance_compound_intent`
+    /// advances only a session of a definition with this flag. Default
+    /// `false`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub compound_intent: bool,
     /// Affordance template copied onto generated tactical-grid edges.
     /// Empty = the session definition does not author grid traversal.
     #[serde(default)]
@@ -1982,6 +1987,13 @@ pub struct TraceKindDefinitionRow {
     /// the `trace` table and skips dangling ids.
     #[serde(default)]
     pub perceptible_for_ticks: Option<u64>,
+    /// The trace the world server writes itself with this kind:
+    /// `"Departure"` (a body leaves a place node) or `"InterruptedWork"` (a
+    /// promoted action is interrupted), the closed `TraceKindRole` of the
+    /// server. Empty for an ordinary kind. At most one kind per role; the
+    /// validator refuses an unknown value or a second kind (MF-VAL-396).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub kernel_role: String,
     /// Human-readable description for authors and operator tooling.
     #[serde(default)]
     pub description: String,
@@ -2032,6 +2044,11 @@ pub struct ActionDefinitionRow {
     /// the action has no narrower scope beyond the universal actor axis.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub resolution_scope: String,
+    /// The act does not touch its target: the world server takes no claim on
+    /// it, skips the self-target rule and checks no spatial precondition of
+    /// the target. Speech is the usual case. Default `false`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub no_contact: bool,
     /// Explicit author assertion that this action's target writes are
     /// non-steering and therefore do not require a target claim. False keeps
     /// the conservative runtime classifier. Marking a hostile effect true is

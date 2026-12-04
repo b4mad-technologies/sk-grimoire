@@ -132,6 +132,7 @@ mod tests {
 
     fn row(kind_id: &str, location_kinds: &str) -> TraceKindDefinitionRow {
         TraceKindDefinitionRow {
+            kernel_role: String::new(),
             kind_id: kind_id.into(),
             bundle_id: "phandelver".into(),
             location_kinds: location_kinds.into(),

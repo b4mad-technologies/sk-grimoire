@@ -195,6 +195,7 @@ display_name = "Assert"
 on_failure = ""
 on_success = "core/assert/success"
 required_capability = "core/communicate"
+no_contact = true
 resolution_mode = "Deterministic"
 resolution_predicate_source = ""
 resumable = false

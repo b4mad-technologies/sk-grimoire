@@ -285,6 +285,7 @@ fn manipulation_manifest(tags: &str) -> Manifest {
         movement_cost_expression_source: String::new(),
     });
     m.action_definitions.push(ActionDefinitionRow {
+        no_contact: false,
         action_id: "core/manipulate/affordance".to_owned(),
         bundle_id: "core".to_owned(),
         required_capability: "core/manipulate".to_owned(),
@@ -307,6 +308,7 @@ fn manipulation_manifest(tags: &str) -> Manifest {
         spends_channel: None,
     });
     m.action_definitions.push(ActionDefinitionRow {
+        no_contact: false,
         action_id: "core/manipulate".to_owned(),
         bundle_id: "core".to_owned(),
         required_capability: "core/manipulate".to_owned(),
@@ -1253,6 +1255,7 @@ fn hp_resource(bundle: &str) -> ResourceDefinitionRow {
 
 fn self_reaction_action(bundle: &str, action_id: &str, on_success: &str) -> ActionDefinitionRow {
     ActionDefinitionRow {
+        no_contact: false,
         action_id: action_id.to_owned(),
         bundle_id: bundle.to_owned(),
         required_capability: String::new(),
@@ -2006,6 +2009,7 @@ fn self_reaction_driver_fixture_validates() {
 
 fn free_self_action(bundle: &str, action_id: &str, on_success: &str) -> ActionDefinitionRow {
     ActionDefinitionRow {
+        no_contact: false,
         action_id: action_id.to_owned(),
         bundle_id: bundle.to_owned(),
         required_capability: String::new(),
@@ -2376,7 +2380,7 @@ fn communication_action_missing_speech_act_descriptor_warns() {
         .iter_mut()
         .find(|row| row.action_id == "core/manipulate")
         .expect("base manipulation action exists")
-        .required_capability = "core/communicate".to_owned();
+        .no_contact = true;
 
     let diags = validate_manifest(&m);
     let warnings: Vec<_> = diags
