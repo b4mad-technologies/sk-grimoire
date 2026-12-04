@@ -773,12 +773,6 @@ capability_id = "core/mark"
 source = "manifest"
 tag = "trace"
 
-[[capability_definition_tag]]
-bundle_id = "core"
-capability_id = "core/raw_trace_inscription"
-source = "manifest"
-tag = "authoring"
-
 [[capability_definitions]]
 actor_kind = "entity"
 bundle_id = "core"
@@ -1026,14 +1020,6 @@ capability_id = "core/mark"
 default_visibility = "Public"
 description = "Create an authored mark at the actor's current place."
 display_name = "Leave Mark"
-
-[[capability_definitions]]
-actor_kind = "entity"
-bundle_id = "core"
-capability_id = "core/raw_trace_inscription"
-default_visibility = "hidden"
-description = "Administrative capability for direct typed trace inscription."
-display_name = "Raw Trace Inscription"
 
 [[consequence_frame_writes]]
 ordinal = 0

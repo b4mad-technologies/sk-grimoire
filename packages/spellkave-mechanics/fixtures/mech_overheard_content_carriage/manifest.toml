@@ -28,16 +28,6 @@ extent_ref = ""
 source = "core"
 source_args_hash = ""
 
-[[actor_capabilities]]
-actor_entity_key = "mech_overheard_content_carriage/speaker"
-bundle_id = "mech_overheard_content_carriage"
-capability_id = "core/raw_trace_inscription"
-elevation_class = ""
-extent_kind_ref = ""
-extent_ref = ""
-source = "core"
-source_args_hash = ""
-
 [[actor_identities]]
 bundle_id = "mech_overheard_content_carriage"
 entity_key = "mech_overheard_content_carriage/speaker"
