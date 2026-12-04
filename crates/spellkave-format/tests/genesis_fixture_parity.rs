@@ -39,14 +39,6 @@ fn wrapped_fragment(file: &str) -> Manifest {
 fn genesis_condition_vocabulary_rows_match_the_core_fixture_copies() {
     let genesis = genesis();
     let fixture = wrapped_fragment("conditions.toml");
-    let condition = |m: &Manifest| {
-        m.condition_definitions
-            .iter()
-            .find(|row| row.condition_definition_id == "core/condition/controlled")
-            .cloned()
-            .expect("core/condition/controlled present")
-    };
-    assert_eq!(condition(&genesis), condition(&fixture));
     let stacking = |m: &Manifest| {
         m.stacking_discipline_definitions
             .iter()
@@ -63,4 +55,16 @@ fn genesis_condition_vocabulary_rows_match_the_core_fixture_copies() {
             .expect("core/remove_policy/independent_lifetime present")
     };
     assert_eq!(policy(&genesis), policy(&fixture));
+}
+
+#[test]
+fn claim_lock_is_authored_in_the_fixture() {
+    let fixture = wrapped_fragment("conditions.toml");
+    let claim_locks: Vec<_> = fixture
+        .condition_definitions
+        .iter()
+        .filter(|row| row.claim_lock)
+        .map(|row| row.condition_definition_id.as_str())
+        .collect();
+    assert_eq!(claim_locks, ["core/condition/controlled"]);
 }

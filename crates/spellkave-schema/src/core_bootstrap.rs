@@ -7,10 +7,8 @@ schema_version = "1.0.0"
 profile = "core-bootstrap"
 
 # Kernel remnant (sk-server ADR-0174): only the rows that world server code
-# still names. The controlled condition is the claim lock; a role presence
-# body has no entity definition. Every other row of the
-# former bootstrap (capability catalog, roles, perceive templates, equip and
-# unequip verbs) is content and lives in the authored core fixture under
+# still names. Conditions, roles, capabilities, and action templates are
+# authored content. The core fixture lives under
 # packages/spellkave-mechanics/fixtures/core/base/.
 
 [[condition_remove_policy_definitions]]
@@ -26,20 +24,6 @@ display_name = "Single active row"
 stack_count_outcome_source = "stack_count"
 expires_at_tick_outcome_source = "-1"
 
-[[condition_definitions]]
-condition_definition_id = "core/condition/controlled"
-bundle_id = "core"
-description = "Steering claim-lock (Item 20): applied to a remotely-steered entity while an autonomy claim holds it; the world_tick autonomy dispatcher skips any entity carrying an active instance of this condition. Not a PLAYER-facing condition (sk-eky) — infrastructure for claim/autonomy only."
-display_name = "Controlled"
-gate_predicate_source = ""
-grants_capability_while_active = []
-suppresses_capability_while_active = []
-hooks = []
-implies = []
-modifier_template_id = ""
-observable = false
-remove_time_policy = "core/remove_policy/independent_lifetime"
-stacking_rule = "core/stacking/single"
 "#;
 
 pub struct CoreExtentKindSeed {

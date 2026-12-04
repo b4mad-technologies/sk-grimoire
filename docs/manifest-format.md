@@ -377,6 +377,8 @@ While an admitted condition is active on a body, derive this capability and exte
 | Field | Required | Type | Default | Description |
 |---|---|---|---|---|
 | `bundle_id` | yes | `string` |  |  |
+| `claim_contended_outcome_id` | no | `string` | `""` | Outcome template whose outcome expression runs on claim contention. The expression must have Arbitrate at its root. Only a claim lock condition may set this. An empty value gives a plain refusal. |
+| `claim_lock` | no | `boolean` | `false` | Marks the condition a steering claim applies as its lock. At most one condition definition per world may set this to true. |
 | `condition_definition_id` | yes | `string` |  |  |
 | `description` | no | `string` |  | Authored description (#1968) — open string, never load-bearing. |
 | `display_name` | yes | `string` |  |  |

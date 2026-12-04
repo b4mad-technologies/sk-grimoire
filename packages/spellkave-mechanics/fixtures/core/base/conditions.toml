@@ -96,6 +96,7 @@ tag = "cascade_target"
 
 [[condition_definitions]]
 bundle_id = "core"
+claim_lock = true
 condition_definition_id = "core/condition/controlled"
 description = "Steering claim-lock (Item 20): applied to a remotely-steered entity while an autonomy claim holds it; the world_tick autonomy dispatcher skips any entity carrying an active instance of this condition. Not a PLAYER-facing condition (sk-eky) — infrastructure for claim/autonomy only."
 display_name = "Controlled"
