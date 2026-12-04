@@ -106,6 +106,26 @@ Examples:
 
 - `actor.stat('core/strength')`
 
+### ReadKernelFact
+
+Expression kind: `predicate|outcome`. Returns: `Int`.
+
+Written as DSL text.
+
+| Arg | Shape |
+|---|---|
+| `term` | world.tick\|actor.dispatch_arg_quantity\|actor.resolution_roll_modifier\|target.distance_to_actor_mm\|actor.distance_to_departed_mm\|actor.distance_to_destination_mm\|target.entity_id\|target.session_id |
+
+- Reads a value the kernel computes (ADR-0175). Each term has one subject; on another subject it does not parse.
+- `world.tick` is the current world tick; `actor.dispatch_arg_quantity` the `quantity` argument of the dispatching action; `actor.resolution_roll_modifier` the composed roll modifier of the resolution (1 advantage, -1 disadvantage, 0 neither).
+- `target.distance_to_actor_mm` is the actor-target distance in millimetres; `actor.distance_to_departed_mm` and `actor.distance_to_destination_mm` are a reacting actor's distances to the node a mover leaves and enters.
+- `target.entity_id` and `target.session_id` name the condition holder a hook runs for.
+- A fact the caller did not compute is missing, never zero: a predicate reading it is an unknown-field error. The old spelling `<subject>.stat('core/<term>')` is refused.
+
+Examples:
+
+- `actor.dispatch_arg_quantity`
+
 ### ReadEffectiveInt
 
 Expression kind: `predicate|outcome`. Returns: `Int`.

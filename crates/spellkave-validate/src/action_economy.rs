@@ -1073,6 +1073,8 @@ fn only_reads_actor_subject(expr: &spellkave_dsl::Expression) -> bool {
         | Op::ReadEffectiveInt(rf)
         | Op::ReadResourceMax(rf)
         | Op::ReadResourceMin(rf) => rf.subject == SubjectRef::Actor,
+        // ADR-0175: same rule as the field read it replaces.
+        Op::ReadKernelFact(read) => read.fact.subject() == SubjectRef::Actor,
         Op::ReadBool(_) | Op::ReadText(_) => false,
         Op::HasCapability(h) => h.subject == SubjectRef::Actor,
         Op::HasTag(h) => h.subject == SubjectRef::Actor,
@@ -1163,6 +1165,7 @@ pub fn turn_eligibility_admits(expr: &spellkave_dsl::Expression) -> Result<(), S
             Op::HasStatus(h) => {
                 (h.subject != SubjectRef::Actor).then_some("a non-actor status read")
             }
+            Op::ReadKernelFact(_) => Some("a kernel fact term (never computed for a candidate)"),
             Op::ReadBool(_) => Some("a bool state read (never populated for a candidate)"),
             Op::ReadText(_) => Some("a text read (never populated for a candidate)"),
             Op::HasNiche(_) => Some("has_niche (niches are never populated for a candidate)"),
