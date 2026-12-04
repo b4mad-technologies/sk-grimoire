@@ -907,16 +907,35 @@ fn validate_typed_manifest_rows(
     // `[[place_graphs]]` header still resolves — see `LiveVocabulary`'s doc
     // comment for why only the bare id (never a full row) is trusted here.
     // An id absent from BOTH the delta and the live set stays fatal.
-    let bundles: BTreeSet<&str> = manifest
+    let mut bundles: BTreeSet<&str> = manifest
         .bundles
         .iter()
         .map(|row| row.bundle_id.as_str())
-        .chain(["core"])
         .chain(
             live.into_iter()
                 .flat_map(|l| l.bundles.iter().map(String::as_str)),
         )
         .collect();
+    for (table, id, bundle) in manifest
+        .capability_definitions
+        .iter()
+        .map(|r| ("capability_definitions", &r.capability_id, &r.bundle_id))
+        .chain(
+            manifest
+                .extent_kind_definitions
+                .iter()
+                .map(|r| ("extent_kind_definitions", &r.kind_id, &r.bundle_id)),
+        )
+    {
+        if bundle.trim().is_empty() || !bundles.contains(bundle.as_str()) {
+            diags.push(fatal(
+                MF_VAL_FK_CLOSURE,
+                &format!("{table}.bundle_id"),
+                format!("definition '{id}' requires a registered, nonempty bundle; got '{bundle}'"),
+            ));
+        }
+    }
+    bundles.insert("core");
     for (kind, role, bundle) in manifest
         .role_definitions
         .iter()
@@ -961,16 +980,6 @@ fn validate_typed_manifest_rows(
                 format!(
                     "extent_kind_definition '{}' has unknown resolution_shape '{}'",
                     row.kind_id, row.resolution_shape
-                ),
-            ));
-        }
-        if !bundles.contains(row.bundle_id.as_str()) {
-            diags.push(fatal(
-                MF_VAL_FK_CLOSURE,
-                "extent_kind_definitions.bundle_id",
-                format!(
-                    "extent_kind_definition '{}' references unknown bundle '{}'",
-                    row.kind_id, row.bundle_id
                 ),
             ));
         }
@@ -3458,6 +3467,7 @@ mod tests {
         let action = action_with_cost(0);
         let known_action_id = action.action_id.clone();
         let mut manifest = Manifest {
+            bundles: vec![core_bundle()],
             // `action_with_cost` authors `required_capability: "core/ritual"`;
             // the full `validate_manifest` pass this test now runs (unlike
             // `action_with_cost`'s other callers, which drive a single narrow
@@ -3655,6 +3665,40 @@ mod tests {
             "an action outside 'test' bundle's depends_on closure must be rejected \
              cross-bundle-scope, even though it exists live: {diagnostics:?}"
         );
+    }
+
+    fn core_bundle() -> spellkave_schema::BundleRow {
+        serde_json::from_value(serde_json::json!({
+            "bundle_id":"core","display_name":"Core","author":"test","version":"1"
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn definitions_require_registered_nonempty_owners_including_live_bundles() {
+        let mut m: Manifest = serde_json::from_value(serde_json::json!({
+            "schema_version": "1.0.0",
+            "capability_definitions": [{"capability_id":"test.read","bundle_id":"","actor_kind":"Player","display_name":"Read","description":""}],
+            "extent_kind_definitions": [{"kind_id":"room","bundle_id":"","resolution_shape":"PlaceGraph","description":""}]
+        })).unwrap();
+        let failures = |m: &Manifest, live: Option<&refs::LiveVocabulary>| {
+            validate_manifest_with_world(m, &BTreeSet::new(), live)
+                .into_iter()
+                .filter(|d| {
+                    d.code == MF_VAL_FK_CLOSURE && d.path.ends_with("definitions.bundle_id")
+                })
+                .count()
+        };
+        let mut live = refs::LiveVocabulary::default();
+        live.bundles.insert(String::new());
+        assert_eq!(failures(&m, Some(&live)), 2);
+        m.capability_definitions[0].bundle_id = "core".into();
+        m.extent_kind_definitions[0].bundle_id = "core".into();
+        assert_eq!(failures(&m, None), 2);
+        live.bundles.insert("core".into());
+        assert_eq!(failures(&m, Some(&live)), 0);
+        m.bundles.push(core_bundle());
+        assert_eq!(failures(&m, None), 0);
     }
 
     #[test]
