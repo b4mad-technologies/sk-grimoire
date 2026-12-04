@@ -183,6 +183,10 @@ pub const MF_VAL_SPATIAL_ENTRY_ACTION_SHAPE: &str = "MF-VAL-308";
 pub const MF_VAL_ACTION_NON_STEERING_SHAPE: &str = "MF-VAL-309";
 pub use area_shapes::{MF_VAL_AREA_SHAPE_PARAMS, MF_VAL_GRID_CELL_SHAPE};
 pub use place_node_admission::MF_VAL_PLACE_NODE_EXTENT_REQUIRED;
+/// Multiple conditions are marked as the steering claim lock.
+pub const MF_VAL_MULTIPLE_CLAIM_LOCKS: &str = "MF-VAL-401";
+/// A claim contention outcome is configured on a condition that is not a claim lock.
+pub const MF_VAL_CLAIM_CONTENTION_REQUIRES_LOCK: &str = "MF-VAL-402";
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1338,6 +1342,7 @@ fn validate_typed_manifest_rows(
         }
     }
 
+    let mut claim_locks = Vec::new();
     for row in &manifest.condition_definitions {
         if !bundles.contains(row.bundle_id.as_str()) {
             diags.push(fatal(
@@ -1361,6 +1366,21 @@ fn validate_typed_manifest_rows(
                 ),
             ));
         }
+        if row.claim_lock {
+            claim_locks.push(row.condition_definition_id.as_str());
+        }
+    }
+
+    if claim_locks.len() > 1 {
+        claim_locks.sort_unstable();
+        diags.push(fatal(
+            MF_VAL_MULTIPLE_CLAIM_LOCKS,
+            "condition_definitions.claim_lock",
+            format!(
+                "at most one condition may be marked as the claim lock, found: {}",
+                claim_locks.join(", ")
+            ),
+        ));
     }
 
     for row in &manifest.target_conditions {
@@ -2806,6 +2826,8 @@ mod tests {
             modifier_template_id: modifier_template_id.to_owned(),
             hooks: Vec::new(),
             observable: true,
+            claim_lock: false,
+            claim_contended_outcome_id: String::new(),
             grants_capability_while_active: Vec::new(),
             suppresses_capability_while_active: Vec::new(),
             implies: Vec::new(),
@@ -3249,6 +3271,91 @@ mod tests {
             }),
             "unresolved condition_definition_id must be rejected: {diagnostics:?}"
         );
+    }
+
+    #[test]
+    fn claim_lock_is_unique_across_bundles() {
+        let mut manifest = valid_poisoned_condition_manifest();
+        manifest.bundles.push(spellkave_schema::BundleRow {
+            bundle_id: "extra".to_owned(),
+            display_name: "Extra".to_owned(),
+            ..core_bundle()
+        });
+        let extra_condition: ConditionDefinitionRow = serde_json::from_value(serde_json::json!({
+            "condition_definition_id": "extra/claim",
+            "bundle_id": "extra",
+            "display_name": "Claim",
+            "gate_predicate_source": "",
+        }))
+        .unwrap();
+        assert!(!extra_condition.claim_lock);
+        assert!(extra_condition.claim_contended_outcome_id.is_empty());
+        manifest.condition_definitions.push(extra_condition);
+
+        for condition_count in 0..=2 {
+            for (index, row) in manifest.condition_definitions.iter_mut().enumerate() {
+                row.claim_lock = index < condition_count;
+            }
+            let diagnostics = validate_manifest(&manifest);
+            let duplicates: Vec<_> = diagnostics
+                .iter()
+                .filter(|diag| diag.code == MF_VAL_MULTIPLE_CLAIM_LOCKS)
+                .collect();
+            if condition_count == 2 {
+                assert_eq!(duplicates.len(), 1);
+                assert_eq!(duplicates[0].severity, Severity::Fatal);
+                assert_eq!(duplicates[0].path, "condition_definitions.claim_lock");
+                assert!(duplicates[0].message.contains("core/poisoned, extra/claim"));
+            } else {
+                assert!(duplicates.is_empty(), "{diagnostics:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn claim_contention_outcome_requires_an_in_scope_template_and_a_claim_lock() {
+        let mut manifest = valid_poisoned_condition_manifest();
+        manifest.bundles.push(core_bundle());
+        manifest.bundles.push(spellkave_schema::BundleRow {
+            bundle_id: "extra".to_owned(),
+            display_name: "Extra".to_owned(),
+            ..core_bundle()
+        });
+        let path = "condition_definitions[core/poisoned].claim_contended_outcome_id";
+        let diagnostics_at_path = |manifest: &Manifest| {
+            validate_manifest(manifest)
+                .into_iter()
+                .filter(|diag| diag.path == path)
+                .map(|diag| diag.code)
+                .collect::<Vec<_>>()
+        };
+        assert!(diagnostics_at_path(&manifest).is_empty());
+
+        manifest.condition_definitions[0].claim_contended_outcome_id = "extra/contended".to_owned();
+        assert_eq!(
+            diagnostics_at_path(&manifest),
+            [MF_VAL_FK_CLOSURE, MF_VAL_CLAIM_CONTENTION_REQUIRES_LOCK]
+        );
+
+        manifest.outcome_templates.push(OutcomeTemplateRow {
+            bundle_id: "extra".to_owned(),
+            ..outcome_template_row("extra/contended", "")
+        });
+        manifest.condition_definitions[0].claim_lock = true;
+        assert_eq!(
+            diagnostics_at_path(&manifest),
+            [refs::MF_VAL_CROSS_BUNDLE_SCOPE]
+        );
+
+        manifest.bundles[0].depends_on.push("extra".to_owned());
+        manifest.condition_definitions[0].claim_lock = false;
+        assert_eq!(
+            diagnostics_at_path(&manifest),
+            [MF_VAL_CLAIM_CONTENTION_REQUIRES_LOCK]
+        );
+
+        manifest.condition_definitions[0].claim_lock = true;
+        assert!(diagnostics_at_path(&manifest).is_empty());
     }
 
     #[test]

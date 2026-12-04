@@ -758,6 +758,7 @@ pub fn validate_cross_row_refs_for_apply(
     validate_frame_write_ordinal_uniqueness(manifest, diags);
     validate_self_reaction_resource_refs(manifest, &index, diags);
     validate_prompt_response_action_refs(manifest, &index, diags);
+    validate_claim_contention_outcome_refs(manifest, &index, diags);
     validate_condition_implies_refs(manifest, &index, diags);
     validate_condition_capability_refs(manifest, &index, diags);
     condition_extents::validate(manifest, live, diags);
@@ -3606,6 +3607,48 @@ fn root_value_type(expr: &Expression) -> Option<ValueType> {
         .iter()
         .find(|node| node.node_id == expr.root_node_id)
         .map(|node| node.value_type)
+}
+
+fn validate_claim_contention_outcome_refs(
+    manifest: &Manifest,
+    index: &RefIndex,
+    diags: &mut Vec<Diagnostic>,
+) {
+    for row in &manifest.condition_definitions {
+        let outcome_id = row.claim_contended_outcome_id.as_str();
+        if outcome_id.is_empty() {
+            continue;
+        }
+        let path = format!(
+            "condition_definitions[{}].claim_contended_outcome_id",
+            row.condition_definition_id
+        );
+        if !row.claim_lock {
+            diags.push(diag_fatal(
+                crate::MF_VAL_CLAIM_CONTENTION_REQUIRES_LOCK,
+                &path,
+                "claim_contended_outcome_id requires claim_lock = true".to_owned(),
+            ));
+        }
+        match index.outcome_templates.get(outcome_id) {
+            None => diags.push(diag_fatal(
+                MF_VAL_FK_CLOSURE,
+                &path,
+                format!("unknown outcome template '{outcome_id}'"),
+            )),
+            Some(bundle) if !index.bundle_scope.in_scope(&row.bundle_id, bundle) => {
+                diags.push(diag_fatal(
+                    MF_VAL_CROSS_BUNDLE_SCOPE,
+                    &path,
+                    format!(
+                        "outcome template '{outcome_id}' belongs to bundle '{bundle}', which '{}' does not depend on",
+                        row.bundle_id
+                    ),
+                ));
+            }
+            Some(_) => {}
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

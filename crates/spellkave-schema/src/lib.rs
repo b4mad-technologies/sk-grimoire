@@ -2284,6 +2284,15 @@ pub struct ConditionDefinitionRow {
     pub hooks: Vec<ConditionHookRow>,
     #[serde(default = "default_true")]
     pub observable: bool,
+    /// Marks the condition a steering claim applies as its lock.
+    /// At most one condition definition per world may set this to true.
+    #[serde(default)]
+    pub claim_lock: bool,
+    /// Outcome template whose outcome expression runs on claim contention.
+    /// The expression must have Arbitrate at its root.
+    /// Only a claim lock condition may set this. An empty value gives a plain refusal.
+    #[serde(default)]
+    pub claim_contended_outcome_id: String,
     /// Capability ids granted to the bearer while it carries an active
     /// instance of this condition (Brief 11 D8).
     ///
