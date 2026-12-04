@@ -3075,8 +3075,6 @@ pub fn manifest_json_schema_pretty() -> Result<String, serde_json::Error> {
 pub const ALL_EVENT_KIND_PATHS: &[&str] = &[
     "Tick",
     "Manual.CreateEntity",
-    "Manual.MoveEntity",
-    "Manual.TakeItem",
     "Manual.DropItem",
     "Manual.ClockAdvance",
     "Manual.PaceTime",
@@ -3163,6 +3161,16 @@ pub fn is_composer_registered(event_kind: &str, intent_kind: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retired_manual_events_have_no_hooks_or_composers() {
+        for kind in ["Manual.MoveEntity", "Manual.TakeItem"] {
+            assert!(!ALL_EVENT_KIND_PATHS.contains(&kind));
+            assert!(!composer_registrations()
+                .iter()
+                .any(|r| r.event_kind == kind));
+        }
+    }
 
     #[test]
     fn role_descriptions_are_required_and_default_manifest_has_no_role_rows() {
