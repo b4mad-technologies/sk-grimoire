@@ -987,6 +987,12 @@ pub struct PlaceGraphRow {
     pub bundle_id: String,
     pub substrate_id: String,
     pub display_name: String,
+    /// Pose component ID for inline node elevations and edge deltas.
+    /// Required when either presence flag is true. The definition must belong
+    /// to this graph's bundle or a transitive dependency. A cross-graph edge
+    /// with a delta requires both endpoint graphs to select the same ID.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub elevation_component_id: String,
     #[serde(default, deserialize_with = "u64_flexible")]
     pub origin_cell_res10: u64,
     #[serde(default, deserialize_with = "u64_flexible")]

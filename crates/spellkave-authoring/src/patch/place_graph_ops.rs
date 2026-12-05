@@ -25,6 +25,7 @@ pub fn add_place_graph(manifest: &Value, payload: &Value) -> PatchResult<Value> 
     let display_name = string_field(payload, "display_name")?;
     let anchor_node_id = string_field(payload, "anchor_node_id")?;
     let description = optional_string_field(payload, "description");
+    let elevation_component_id = optional_string_field(payload, "elevation_component_id");
     let bearing = optional_number_field(payload, "bearing");
     let metres_per_unit = optional_number_field(payload, "metres_per_unit");
     let parent_graph_id = optional_string_field(payload, "parent_graph_id");
@@ -47,6 +48,9 @@ pub fn add_place_graph(manifest: &Value, payload: &Value) -> PatchResult<Value> 
     ];
     if let Some(v) = description {
         fields.push(("description", s(v)));
+    }
+    if let Some(v) = elevation_component_id {
+        fields.push(("elevation_component_id", s(v)));
     }
     if let Some(v) = bearing {
         fields.push(("bearing", v));
@@ -246,6 +250,23 @@ mod tests {
 
     fn empty_manifest() -> Value {
         json!({ "schema_version": "1.0.0" })
+    }
+
+    #[test]
+    fn add_place_graph_carries_the_elevation_component() {
+        let payload = json!({
+            "bundle_id": "test",
+            "place_graph_id": "test/graph",
+            "substrate_id": "indoor",
+            "display_name": "Graph",
+            "anchor_node_id": "test/graph/start",
+            "elevation_component_id": "test/height",
+        });
+        let out = add_place_graph(&empty_manifest(), &payload).unwrap();
+        assert_eq!(
+            out["place_graphs"][0]["elevation_component_id"],
+            "test/height"
+        );
     }
 
     /// sk-gre: `add_place_edge` never read/wrote `description`, unlike its

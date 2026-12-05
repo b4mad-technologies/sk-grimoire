@@ -40,3 +40,28 @@ fn render_round_trips_real_world_fixtures() {
         );
     }
 }
+
+#[test]
+fn baseline_graphs_round_trip_their_authored_elevation_component() {
+    let fragment =
+        include_str!("../../../packages/spellkave-mechanics/fixtures-baseline/base/spatial.toml");
+    let source = format!(
+        "#:schema https://spellkave.dev/schema/world-manifest-1.0.0.json\nschema_version = \"1.0.0\"\n{fragment}"
+    );
+    let parsed = parse_manifest(&source).unwrap().manifest;
+    let rendered = render_manifest(&parsed).unwrap();
+    let round_tripped = parse_manifest(&rendered).unwrap().manifest;
+    assert_eq!(round_tripped, parsed);
+    for node in round_tripped
+        .place_nodes
+        .iter()
+        .filter(|node| node.pose_elevation_present)
+    {
+        let graph = round_tripped
+            .place_graphs
+            .iter()
+            .find(|graph| graph.place_graph_id == node.place_graph_id)
+            .unwrap();
+        assert_eq!(graph.elevation_component_id, "elevation");
+    }
+}

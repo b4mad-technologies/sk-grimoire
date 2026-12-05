@@ -649,6 +649,7 @@ origin_cell_res4 = 0
 origin_cell_res7 = 0
 parent_graph_id = ""
 place_graph_id = "mech_failure_recovery"
+elevation_component_id = "elevation"
 substrate_id = "outdoor"
 
 [[place_nodes]]

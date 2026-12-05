@@ -22,6 +22,7 @@ origin_cell_res4 = 0
 origin_cell_res7 = 0
 parent_graph_id = ""
 place_graph_id = "core_baseline_outdoor"
+elevation_component_id = "elevation"
 metres_per_unit = 1.0
 substrate_id = "outdoor"
 
@@ -38,6 +39,7 @@ origin_cell_res4 = 0
 origin_cell_res7 = 0
 parent_graph_id = ""
 place_graph_id = "core_baseline"
+elevation_component_id = "elevation"
 metres_per_unit = 1.0
 substrate_id = "indoor"
 

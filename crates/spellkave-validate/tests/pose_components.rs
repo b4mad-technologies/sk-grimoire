@@ -1,10 +1,11 @@
 use std::collections::BTreeSet;
 
+use serde_json::json;
 use spellkave_schema::Manifest;
 use spellkave_validate::{
     validate_manifest, validate_manifest_with_world, LiveVocabulary, Severity,
-    MF_VAL_POSE_COMPONENT_BUNDLE, MF_VAL_POSE_COMPONENT_DUP, MF_VAL_POSE_COMPONENT_ID,
-    MF_VAL_POSE_COMPONENT_OWNER,
+    MF_VAL_PLACE_ELEVATION_COMPONENT, MF_VAL_POSE_COMPONENT_BUNDLE, MF_VAL_POSE_COMPONENT_DUP,
+    MF_VAL_POSE_COMPONENT_ID, MF_VAL_POSE_COMPONENT_OWNER,
 };
 
 fn manifest(bundles: &[&str], rows: &[(&str, &str)]) -> Manifest {
@@ -74,4 +75,118 @@ fn headerless_pose_changes_require_a_registered_owner_and_refuse_takeovers() {
     let missing = diagnostics("land", &live);
     assert_eq!(missing.len(), 1);
     assert_eq!(missing[0].code, MF_VAL_POSE_COMPONENT_BUNDLE);
+}
+
+const HEIGHT: &str = "survey/height";
+
+fn graph(id: &str, component: &str) -> spellkave_schema::PlaceGraphRow {
+    serde_json::from_value(json!({
+        "place_graph_id": id, "bundle_id": "land", "substrate_id": "indoor",
+        "display_name": id, "elevation_component_id": component
+    }))
+    .unwrap()
+}
+
+fn node() -> spellkave_schema::PlaceNodeRow {
+    serde_json::from_value(json!({
+        "node_id": "land/hill/top", "bundle_id": "land", "place_graph_id": "land/hill",
+        "local_id": "top", "substrate_id": "indoor", "display_name": "Top",
+        "pose_elevation_present": true
+    }))
+    .unwrap()
+}
+
+fn edge(graph_id: &str, to: &str) -> spellkave_schema::PlaceEdgeRow {
+    serde_json::from_value(json!({
+        "edge_key": "land/path", "bundle_id": "land", "place_graph_id": graph_id,
+        "from_node_id": "land/hill/top", "to_node_id": to,
+        "pose_dt_elevation_present": true
+    }))
+    .unwrap()
+}
+
+fn elevation_findings(manifest: &Manifest, live: Option<&LiveVocabulary>) -> Vec<String> {
+    validate_manifest_with_world(manifest, &BTreeSet::new(), live)
+        .into_iter()
+        .filter(|d| d.code == MF_VAL_PLACE_ELEVATION_COMPONENT)
+        .map(|d| {
+            assert_eq!(d.severity, Severity::Fatal);
+            assert!(d.path.starts_with("place_graphs[") || d.path.starts_with("place_edges["));
+            d.message
+        })
+        .collect()
+}
+
+#[test]
+fn inline_nodes_and_edges_require_a_selector_even_when_their_values_are_zero() {
+    let mut m = manifest(&["land"], &[(HEIGHT, "land")]);
+    m.place_graphs.push(graph("land/hill", ""));
+    assert!(elevation_findings(&m, None).is_empty());
+
+    m.place_nodes.push(node());
+    assert_eq!(elevation_findings(&m, None).len(), 1);
+    m.place_nodes.clear();
+    m.place_edges.push(edge("land/hill", "land/hill/base"));
+    assert_eq!(elevation_findings(&m, None).len(), 1);
+
+    m.place_graphs[0].elevation_component_id = HEIGHT.into();
+    assert!(elevation_findings(&m, None).is_empty());
+    m.place_graphs[0].elevation_component_id = " ".into();
+    assert_eq!(elevation_findings(&m, None).len(), 1);
+    m.place_graphs[0].elevation_component_id = "typo".into();
+    assert_eq!(
+        elevation_findings(&m, None),
+        ["unknown pose component 'typo'"]
+    );
+}
+
+#[test]
+fn graph_selectors_resolve_through_transitive_live_dependencies() {
+    let mut world = manifest(&["bridge", "survey", "other"], &[(HEIGHT, "survey")]);
+    world.bundles[0].depends_on.push("survey".into());
+    let mut live = LiveVocabulary::from_manifest(&world);
+    let mut m = manifest(&["land"], &[]);
+    m.bundles[0].depends_on.push("bridge".into());
+    m.place_graphs.push(graph("land/hill", HEIGHT));
+    m.place_nodes.push(node());
+    assert!(elevation_findings(&m, Some(&live)).is_empty());
+
+    live.pose_component_owners
+        .insert(HEIGHT.into(), "other".into());
+    let findings = elevation_findings(&m, Some(&live));
+    assert_eq!(findings.len(), 1);
+    assert!(
+        findings[0].contains("outside bundle 'land'"),
+        "{findings:?}"
+    );
+    let mut unrelated = manifest(&["land", "other"], &[(HEIGHT, "other")]);
+    unrelated.place_graphs = m.place_graphs.clone();
+    assert_eq!(elevation_findings(&unrelated, None), findings);
+
+    live.pose_component_owners
+        .insert(HEIGHT.into(), "survey".into());
+    live.surviving_pose_component_ids = Some(BTreeSet::new());
+    assert_eq!(
+        elevation_findings(&m, Some(&live)),
+        ["unknown pose component 'survey/height'"]
+    );
+}
+
+#[test]
+fn live_graphs_supply_selectors_for_headerless_deltas() {
+    let mut world = manifest(&["land"], &[(HEIGHT, "land"), ("land/depth", "land")]);
+    world.place_graphs.push(graph("land/hill", HEIGHT));
+    world.place_graphs.push(graph("land/valley", HEIGHT));
+    let mut delta = manifest(&[], &[]);
+    delta.place_nodes.push(node());
+    delta.place_edges.push(edge("", "land/valley/base"));
+    assert!(elevation_findings(&delta, Some(&LiveVocabulary::from_manifest(&world))).is_empty());
+
+    delta.place_graphs.push(graph("land/valley", "land/depth"));
+    let findings = elevation_findings(&delta, Some(&LiveVocabulary::from_manifest(&world)));
+    assert_eq!(findings.len(), 1);
+    assert!(
+        findings[0].contains("requires matching selectors"),
+        "{findings:?}"
+    );
 }

@@ -1,8 +1,8 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use spellkave_schema::Manifest;
 
-use crate::{fatal, Diagnostic, LiveVocabulary};
+use crate::{fatal, reference_scope::BundleScope, Diagnostic, LiveVocabulary};
 
 /// A pose component natural key must contain a non-whitespace character.
 pub const MF_VAL_POSE_COMPONENT_ID: &str = "MF-VAL-409";
@@ -12,6 +12,8 @@ pub const MF_VAL_POSE_COMPONENT_DUP: &str = "MF-VAL-410";
 pub const MF_VAL_POSE_COMPONENT_BUNDLE: &str = "MF-VAL-411";
 /// A pose component is already registered to another bundle.
 pub const MF_VAL_POSE_COMPONENT_OWNER: &str = "MF-VAL-412";
+/// Inline elevation requires a valid, in-scope component selected by its graph.
+pub const MF_VAL_PLACE_ELEVATION_COMPONENT: &str = "MF-VAL-415";
 
 pub(crate) fn validate(
     manifest: &Manifest,
@@ -65,5 +67,146 @@ pub(crate) fn validate(
                 ));
             }
         }
+    }
+}
+
+/// Validate the pose selectors on place graphs and the inline values they govern.
+///
+/// The doctor can pass installed graphs, nodes and edges as manifest rows and
+/// supply the installed dependency and component catalog through `live`.
+pub fn validate_place_elevation(
+    manifest: &Manifest,
+    live: Option<&LiveVocabulary>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let graphs: BTreeMap<_, _> = manifest
+        .place_graphs
+        .iter()
+        .map(|r| (r.place_graph_id.as_str(), r))
+        .collect();
+    let graph_selector = |id: &str| {
+        if let Some(graph) = graphs.get(id) {
+            return Some((
+                graph.bundle_id.as_str(),
+                graph.elevation_component_id.as_str(),
+            ));
+        }
+        let live = live?;
+        let owner = live.place_graphs.get(id)?;
+        let component = live
+            .place_graph_elevation_components
+            .get(id)
+            .map_or("", String::as_str);
+        Some((owner.as_str(), component))
+    };
+
+    // Validate explicit selectors even before authors add any inline values.
+    let mut required: BTreeSet<_> = manifest
+        .place_graphs
+        .iter()
+        .filter(|r| !r.elevation_component_id.is_empty())
+        .map(|r| r.place_graph_id.as_str())
+        .chain(
+            manifest
+                .place_nodes
+                .iter()
+                .filter(|r| r.pose_elevation_present)
+                .map(|r| r.place_graph_id.as_str()),
+        )
+        .collect();
+    for edge in manifest
+        .place_edges
+        .iter()
+        .filter(|r| r.pose_dt_elevation_present)
+    {
+        if !edge.place_graph_id.is_empty() {
+            required.insert(edge.place_graph_id.as_str());
+            continue;
+        }
+
+        // Node IDs are <graph_id>/<local_id>, and only graph IDs may contain '/'.
+        let from = edge.from_node_id.rsplit_once('/').map_or("", |(id, _)| id);
+        let to = edge.to_node_id.rsplit_once('/').map_or("", |(id, _)| id);
+        required.extend([from, to]);
+        let path = format!("place_edges[{}].pose_dt_elevation", edge.edge_key);
+        match (graph_selector(from), graph_selector(to)) {
+            (Some((_, a)), Some((_, b))) if !a.trim().is_empty() && !b.trim().is_empty() && a != b
+                => diags.push(fatal(
+                    MF_VAL_PLACE_ELEVATION_COMPONENT,
+                    &path,
+                    format!("cross-graph elevation delta requires matching selectors, got '{a}' and '{b}'"),
+                )),
+            (Some(_), Some(_)) => {}
+            _ => diags.push(fatal(
+                MF_VAL_PLACE_ELEVATION_COMPONENT,
+                &path,
+                "cross-graph elevation delta requires both endpoint graphs".into(),
+            )),
+        }
+    }
+    if required.is_empty() {
+        return;
+    }
+
+    let empty_dependencies = BTreeMap::new();
+    let scope = BundleScope::build_with_live(
+        manifest,
+        live.map_or(&empty_dependencies, |l| &l.dm.bundle_dependencies),
+    );
+    let present: BTreeSet<_> = manifest
+        .bundles
+        .iter()
+        .map(|r| r.bundle_id.as_str())
+        .collect();
+    let mut components: BTreeMap<_, _> = live
+        .into_iter()
+        .flat_map(|l| {
+            l.pose_component_owners.iter().filter(|(id, _)| {
+                l.surviving_pose_component_ids
+                    .as_ref()
+                    .is_none_or(|ids| ids.contains(*id))
+            })
+        })
+        .map(|(id, owner)| (id.as_str(), owner.as_str()))
+        .collect();
+    components.extend(
+        manifest
+            .pose_component_definitions
+            .iter()
+            .map(|r| (r.component_id.as_str(), r.bundle_id.as_str())),
+    );
+
+    for id in required {
+        let Some((bundle, component)) = graph_selector(id) else {
+            // The graph FK has its own diagnostic for graph-scoped rows.
+            continue;
+        };
+        let message = if component.trim().is_empty() {
+            "inline elevation requires an elevation_component_id".into()
+        } else {
+            let closure = scope.closure_of(bundle);
+            match components.get(component) {
+                Some(&owner)
+                    if owner == bundle || closure.is_some_and(|ids| ids.contains(owner)) =>
+                {
+                    continue;
+                }
+                Some(owner) => format!(
+                    "pose component '{component}' is owned by '{owner}', outside bundle '{bundle}' and its dependencies"
+                ),
+                // Standalone fragments can refer to definitions from omitted dependencies.
+                None if live.is_none()
+                    && closure.is_none_or(|ids| ids.iter().any(|id| !present.contains(id.as_str()))) =>
+                {
+                    continue;
+                }
+                None => format!("unknown pose component '{component}'"),
+            }
+        };
+        diags.push(fatal(
+            MF_VAL_PLACE_ELEVATION_COMPONENT,
+            &format!("place_graphs[{id}].elevation_component_id"),
+            message,
+        ));
     }
 }

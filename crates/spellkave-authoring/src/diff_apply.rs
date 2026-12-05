@@ -1538,10 +1538,10 @@ mod tests {
 
     #[test]
     fn comparable_normalizes_export_default_graph_links_and_sender_without_masking_subject() {
-        let graph = serde_json::json!({"parent_graph_id":"region", "anchor_node_id":"room", "display_name":"Graph"});
+        let graph = serde_json::json!({"parent_graph_id":"region", "anchor_node_id":"room", "display_name":"Graph", "elevation_component_id":"demo/height"});
         assert_eq!(
             drift_comparable_value("place_graphs", &[graph], None, None),
-            serde_json::json!({"display_name":"Graph"})
+            serde_json::json!({"display_name":"Graph", "elevation_component_id":"demo/height"})
         );
         let binding = serde_json::json!({"subject":"$sender", "role_id":"author"});
         let value = drift_comparable_value("role_bindings", &[binding], None, Some("principal"));
