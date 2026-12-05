@@ -149,22 +149,27 @@ string ids alive in content and hides where they are used.
 ## Postscript — 2026-12-05 — Target placement
 
 The server derives one placement for a classified target. The DSL exposes three
-Bool predicates over that value. `target.grounded` tests the target's own
-ground location. `target.owned` includes the actor's carried and equipped
-items. `target.contained` tests loose carriage directly inside a grounded
-non-body container. The existing location and containment relations supply
-these facts. Authors decide which placement affords an action.
+Bool predicates over that value. Every entity target is grounded by its
+target kind, including self and entities selected by binding extent. For an
+item target, `target.grounded` tests the item's own ground location.
+`target.owned` includes the actor's carried and equipped items.
+`target.contained` tests loose carriage directly inside a grounded non-body
+container. The target kind and existing relations supply these facts. Authors decide which placement affords an action.
 
 The K-5 addition is one leaf, `Op::ReadTargetPlacement(TargetPlacement)`,
-appended after `ReadKernelFact`. The operand and the evaluation context share
-the closed Rust enum `TargetPlacement::{Grounded, Owned, Contained}`.
+appended after `ReadKernelFact`. Under ADR-0011 Appendix A §17.3,
+`ReadKernelFact` returns only Int (D-2), while `ReadBool` and `HasNiche`
+require the string IDs that ADR-0174 D-3.1 forbids. The operand and the
+evaluation context share the closed Rust enum `TargetPlacement::{Grounded, Owned, Contained}`.
 Evaluation compares the operand with the caller's classification. A missing
 classification raises `UnknownField` under D-3. The author rule bench accepts,
 for example, `{"target_placement":"contained"}`.
 
 For each term, replace `target.has_niche('core/<term>')` and
-`target.state('core/<term>')` with `target.<term>`. The parser reports
-`MF-DSL-KERNEL-FACT-SPELLING` and the replacement on either spelling.
+`target.state('core/<term>')` with `target.<term>`. Replace the former actor
+capability projection `actor.has_capability('core/owned')` with `target.owned`.
+The parser reports `MF-DSL-KERNEL-FACT-SPELLING` and the replacement for
+each retired spelling.
 Reapply migrated manifests so stored predicates acquire the typed leaf.
 A bundle that exposes placement to clients declares its own niche ID and
 uses a placement predicate in the niche definition.

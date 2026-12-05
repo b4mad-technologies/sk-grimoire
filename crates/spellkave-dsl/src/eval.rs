@@ -2507,7 +2507,7 @@ mod tests {
     // the 36th and 37th arms are sk-ct8.2 (#30)'s per-entity resource bound
     // reads `ReadResourceMax`/`ReadResourceMin`; the 38th is ADR-0105's
     // `PeersNearTarget`; the 39th is ADR-0134 D-3's `OccupantsAt`; the 40th is
-    // ADR-0175's `ReadKernelFact`.
+    // ADR-0175's `ReadKernelFact`; the 41st is its `ReadTargetPlacement` leaf.
     #[test]
     fn k_op_arm_set_pinned_at_41_with_target_placement() {
         fn discriminant(op: &Op) -> u32 {

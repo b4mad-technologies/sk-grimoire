@@ -759,9 +759,9 @@ pub fn dsl_reference() -> DslReference {
                 ValueType::Bool,
                 vec![dsl_arg("term", "target.grounded|target.owned|target.contained")],
                 vec![
-                    "`target.grounded` tests whether the target itself is on the ground. `target.owned` includes items carried or equipped by the acting body. `target.contained` tests loose carriage directly inside a grounded non-body container.",
+                    "`target.grounded` is true for every entity target, including self and entities selected by binding extent. For an item target it tests whether the item itself is on the ground. `target.owned` includes items carried or equipped by the acting body. `target.contained` tests loose carriage directly inside a grounded non-body container.",
                     "Exactly one term is true for a classified target. Reading placement without a classification raises an unknown-field error.",
-                    "Replace `target.has_niche('core/<term>')` and `target.state('core/<term>')` with `target.<term>`. Reapply the manifest to recompile stored expressions. To expose a niche to clients, define a bundle-owned niche with a placement predicate.",
+                    "Replace `target.has_niche('core/<term>')` and `target.state('core/<term>')` with `target.<term>`. Replace `actor.has_capability('core/owned')` with `target.owned`. Reapply the manifest to recompile stored expressions. To expose a niche to clients, define a bundle-owned niche with a placement predicate.",
                 ],
                 vec!["target.grounded"],
             ),
@@ -3244,6 +3244,13 @@ impl Parser<'_> {
         )?;
         self.expect_simple(TokenKind::RParen, MF_DSL_EXPECTED_RPAREN, "expected `)`")?;
 
+        if subject == SubjectRef::Actor && method == "has_capability" && arg == "core/owned" {
+            return Err(ParseFailure::single(
+                MF_DSL_KERNEL_FACT_SPELLING,
+                "replace `actor.has_capability('core/owned')` with `target.owned`".into(),
+                span,
+            ));
+        }
         if subject == SubjectRef::Target && matches!(method.as_str(), "has_niche" | "state") {
             if let Some(placement) = arg
                 .strip_prefix("core/")
@@ -3752,6 +3759,15 @@ impl Parser<'_> {
                 // on its one subject. A binding subject keeps its own fields.
                 if !matches!(subject_ref, SubjectRef::Binding(_)) {
                     if TargetPlacement::from_term(&field).is_some() {
+                        if subject_ref != SubjectRef::Target {
+                            let span = token.span.union(self.tokens[self.pos - 1].span);
+                            let read = &self.source[span.start..span.end];
+                            return Err(ParseFailure::single(
+                                MF_DSL_KERNEL_FACT_SUBJECT,
+                                format!("`{read}` uses the wrong subject; read placement as `target.{field}`"),
+                                span,
+                            ));
+                        }
                         return Err(ParseFailure::single(
                             MF_DSL_EXPECTED_INT,
                             format!("`target.{field}` is a boolean placement predicate"),

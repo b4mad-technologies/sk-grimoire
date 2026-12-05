@@ -208,3 +208,25 @@ fn placement_predicates_read_exclusively_the_classified_target() {
         }
     }
 }
+
+#[test]
+fn retired_actor_capability_names_the_target_placement_replacement() {
+    let source = "actor.has_capability('core/owned')";
+    let error = parse_predicate(source).unwrap_err();
+    let diag = &error.diagnostics[0];
+    assert_eq!(diag.code, MF_DSL_KERNEL_FACT_SPELLING);
+    assert!(diag.message.contains(source));
+    assert!(diag.message.contains("target.owned"));
+    assert!(parse_predicate("actor.has_capability('bundle/owned')").is_ok());
+    assert!(parse_predicate("target.has_capability('core/owned')").is_ok());
+}
+
+#[test]
+fn misplaced_placement_in_integer_expression_names_the_written_subject() {
+    let read = "actor.equipped_item('off_hand').owned";
+    let error = parse_int_expression(&format!("1 + {read}")).unwrap_err();
+    let diag = &error.diagnostics[0];
+    assert_eq!(diag.code, MF_DSL_KERNEL_FACT_SUBJECT);
+    assert!(diag.message.contains(read));
+    assert!(diag.message.contains("target.owned"));
+}
