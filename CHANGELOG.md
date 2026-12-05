@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Condition hooks can subscribe to `Layer2.DeferralClosed` when the operator
+  resolves a deferral or the scheduler expires it.
+
 - Remove `compound_intent` from authored session definitions to migrate to
   world epoch 3. Either boolean value now causes the existing unknown-field
   parse refusal (MF-FMT-002 in offline validation).
