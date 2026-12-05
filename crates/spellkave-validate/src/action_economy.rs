@@ -1823,8 +1823,8 @@ fn validate_combat_grid_occupancy_read(
 }
 
 /// ADR-0134 D-1: `combat_grid_blueprints[].distance_metric_id` resolves
-/// against the visible `distance_metric_definitions` rows plus the core
-/// seeds, under the same bundle-scope tiers as the affordance ref above.
+/// against the visible `distance_metric_definitions` rows under the same
+/// bundle-scope tiers as the affordance ref above.
 fn validate_combat_grid_distance_metric_ref(
     using_bundle: &str,
     blueprint_id: &str,
@@ -1836,7 +1836,7 @@ fn validate_combat_grid_distance_metric_ref(
 ) {
     let path = format!("combat_grid_blueprints[{blueprint_id}].distance_metric_id");
     let hint = Some(
-        "use core/metric/euclidean, core/metric/chebyshev or core/metric/manhattan, or declare the id in [[distance_metric_definitions]]"
+        "declare the id in [[distance_metric_definitions]] in this bundle or a dependency"
             .to_owned(),
     );
     if metric_id.is_empty() {
@@ -1864,7 +1864,7 @@ fn validate_combat_grid_distance_metric_ref(
             path,
             span: None,
             hint: Some(format!(
-                "add '{decl_bundle}' to this bundle's depends_on, or use a core/metric/* id"
+                "add '{decl_bundle}' to this bundle's depends_on"
             )),
             details: None,
         }),
@@ -2420,9 +2420,7 @@ mod tests {
     #[test]
     fn fire_boundary_source_must_reference_an_authored_boundary() {
         let mut m = Manifest {
-            // The bundle scope includes the implicit core baseline, so include it
-            // here to make the complete closure visible and exercise the typo arm.
-            bundles: vec![bundle("core", &[]), bundle("srd", &[])],
+            bundles: vec![bundle("srd", &[])],
             ..Manifest::default()
         };
         add_fire_boundary_source(&mut m, "srd", "mistyped_rest");
@@ -3367,8 +3365,6 @@ mod tests {
 
     #[test]
     fn unknown_composes_child_rejected_when_closure_visible() {
-        // Full closure visible (core alone — the implicit-core baseline is then
-        // present) + a typo'd child id → FK reject.
         let m = Manifest {
             bundles: vec![bundle("core", &[])],
             affordance_templates: vec![

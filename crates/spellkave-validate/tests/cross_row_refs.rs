@@ -918,12 +918,7 @@ fn class4_grafted_hook_expression_source_with_dangling_roll_table_is_fatal() {
 // ──────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn class5_srd_references_core_without_depends_on_is_fatal() {
-    // Author an srd bundle (no `depends_on = ["core"]` — but in our impl
-    // "core" is always implicitly in scope). To exercise the cross-bundle
-    // failure cleanly, author *two* peer add-on bundles ("foo", "bar") and
-    // have foo reference a bar-owned roll_table without declaring the
-    // dependency.
+fn class5_core_and_peer_references_without_depends_on_are_fatal() {
     let mut m = manifest_with_resolution_target();
     m.bundles.push(BundleRow {
         bundle_id: "foo".to_owned(),
@@ -976,7 +971,10 @@ fn class5_srd_references_core_without_depends_on_is_fatal() {
         !msgs.is_empty(),
         "expected at least one MF-VAL-214; got: {diags:?}"
     );
-    assert!(msgs.iter().all(|m| m.contains("bar/severity")));
+    assert!(msgs.iter().any(|m| m.contains("bar/severity")));
+    assert!(msgs
+        .iter()
+        .any(|m| m.contains("ResolutionCheck") && m.contains("core")));
     assert!(msgs.iter().all(|m| m.contains("foo")));
 }
 
@@ -988,7 +986,7 @@ fn class5_passing_with_explicit_depends_on() {
         display_name: "foo".to_owned(),
         author: "test".to_owned(),
         version: "1.0.0".to_owned(),
-        depends_on: vec!["bar".to_owned()],
+        depends_on: vec!["bar".to_owned(), "core".to_owned()],
         description: String::new(),
         tag_prefixes: Vec::new(),
         allow_flat_tags: false,
@@ -1568,9 +1566,6 @@ fn class6_modify_channel_malformed_delta_source_is_fatal() {
 
 #[test]
 fn class6_modify_channel_cross_bundle_scope_is_fatal() {
-    // "core" is always implicitly in every bundle's reach (BundleScope::build),
-    // so the cross-bundle probe needs two NON-core bundles — same shape the
-    // roll_table cross-bundle-scope test above uses ("foo"/"bar").
     let mut m = base_manifest();
     m.bundles.push(BundleRow {
         bundle_id: "foo".to_owned(),
@@ -2643,7 +2638,6 @@ fn class8_implies_resolved_same_bundle_admits_clean() {
 #[test]
 fn class8_implies_resolved_via_core_dependency_admits_clean() {
     // SRD-canonical shape: srd/paralyzed implies core/condition/incapacitated.
-    // core is in every bundle's implicit scope.
     let mut m = base_manifest();
     m.bundles.push(BundleRow {
         bundle_id: "srd".to_owned(),
@@ -2671,7 +2665,7 @@ fn class8_implies_resolved_via_core_dependency_admits_clean() {
     );
     assert!(
         codes_for(&diags, MF_VAL_CROSS_BUNDLE_SCOPE).is_empty(),
-        "expected no MF-VAL-214 (core is in implicit scope); got: {diags:?}"
+        "expected no MF-VAL-214 with an explicit core dependency; got: {diags:?}"
     );
 }
 
@@ -4261,6 +4255,13 @@ fn role_binding_requires_live_or_prospective_role_in_bundle_scope() {
     )
     .iter()
     .any(|d| d.code == "MF-VAL-369"));
+    let live = LiveVocabulary::from_manifest(&core_roles());
+    assert!(
+        validate_manifest_with_world(&manifest, &BTreeSet::new(), Some(&live))
+            .iter()
+            .any(|d| d.code == "MF-VAL-369")
+    );
+    manifest.bundles[0].depends_on.push("core".into());
     assert!(!validate_manifest_with_world(
         &manifest,
         &BTreeSet::new(),

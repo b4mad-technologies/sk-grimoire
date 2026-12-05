@@ -412,7 +412,7 @@ While an admitted condition is active on a body, derive this capability and exte
 
 | Field | Required | Type | Default | Description |
 |---|---|---|---|---|
-| `frame_write` | yes | any value |  | Externally tagged frame operation; the unit BreakPlaceSeal is a JSON/TOML string. |
+| `frame_write` | yes | any value |  | Externally tagged frame operation; the unit BreakPlaceSeal is a JSON/TOML string. For production, `InsertItem.destination.MachinePort` takes `machine_port_ref = "machine_port_key:<entity_key>"` and `slot_id`. The slot must name an in-scope `out` port on that entity's definition (MF-VAL-408). Live admission also resolves runtime `machine_port:<id>` refs. |
 | `ordinal` | yes | `integer` |  |  |
 | `template_id` | yes | `string` |  |  |
 
@@ -680,6 +680,19 @@ sk-84i.2 (widened G-1): one authored DSL-source slot on an `entity_definition` (
 | `on_unequip_consequence_id` | no | `string` | `""` | Same shape as `on_equip_consequence_id`, fired on `UnequipItem` AND on `unequip_for_entity_cleanup` (drop/transfer/destroy) so a cursed ring's effect cannot be dodged by destroying the item instead of unequipping it. Empty string = no hook. |
 | `slot_compatibility_predicate` | no | `string` | `""` | Closed three-form slot-compatibility grammar (ADR-0118), not `spellkave-dsl`. Empty/`true` = any slot; `false` = none; `slot_id == "<id>"` = that slot only. Evaluated by `spellkave_validate::equip_predicate`. |
 | `stackable` | no | `boolean` | `false` | Whether authored entities of this definition may use `quantity > 1`. |
+
+### entity_port_definitions
+
+`[[entity_port_definitions]]`, schema type `EntityPortDefinitionRow`.
+
+A named port shared by all instances of an entity definition. The owner must have the entity definition in its transitive dependency scope. MF-VAL-407 checks the port's key and ownership.
+
+| Field | Required | Type | Default | Description |
+|---|---|---|---|---|
+| `bundle_id` | yes | `string` |  |  |
+| `direction` | yes | [`EntityPortDirection`](#entityportdirection) |  |  |
+| `entity_def_id` | yes | `string` |  |  |
+| `slot_id` | yes | `string` |  | An authored slot ID unique within the entity definition. |
 
 ### entity_resource_bound
 
@@ -1520,6 +1533,10 @@ One ordered, typed parameter in a [`DslMacroDefinitionRow`].
 ### EntityKindRow
 
 Type: one of `"player"`, `"npc"`, `"item"`, `"place"`.
+
+### EntityPortDirection
+
+Type: one of `"in"`, `"out"`.
 
 ### MetadataValue
 

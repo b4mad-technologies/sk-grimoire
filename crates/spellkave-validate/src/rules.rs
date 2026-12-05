@@ -50,6 +50,9 @@ const RULES: &[Rule] = &[
     Rule::Manifest(super::frontier_capability::validate),
     Rule::Manifest(area_shapes::validate_area_shape_params),
     Rule::Context(|ctx, diags| {
+        super::entity_ports::validate(ctx.manifest, ctx.applying_manifest, ctx.live, diags)
+    }),
+    Rule::Context(|ctx, diags| {
         dm_acts::validate_for_apply(ctx.manifest, ctx.applying_manifest, ctx.live, diags)
     }),
     Rule::Manifest(dsl_macros::validate_dsl_macro_definitions),

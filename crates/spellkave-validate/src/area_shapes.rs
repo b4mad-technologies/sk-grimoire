@@ -10,7 +10,7 @@ pub const MF_VAL_GRID_CELL_SHAPE: &str = "MF-VAL-399";
 
 pub fn validate_area_shape_params(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
     if !manifest.combat_grid_blueprints.is_empty() {
-        let scope = BundleScope::build_explicit(manifest);
+        let scope = BundleScope::build(manifest);
         let present: BTreeSet<_> = manifest
             .bundles
             .iter()
