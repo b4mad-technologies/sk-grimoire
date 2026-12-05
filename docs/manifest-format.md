@@ -341,6 +341,7 @@ Reusable session-grid authoring surface. Runtime opens still mint an ephemeral A
 | `edge_affordance_bindings_json` | no | `string` | `"{}"` |  |
 | `edge_affordance_template_id` | yes | `string` |  |  |
 | `edge_overrides_json` | no | `string` | `"[]"` |  |
+| `elevation_component_id` | no | `string` |  | Pose component ID stamped on the generated graph for its inline cell elevations. Required and resolved in the blueprint's dependency scope. |
 | `height` | yes | `integer` |  |  |
 | `topology` | no | `string` | `"4"` |  |
 | `width` | yes | `integer` |  |  |
@@ -1108,6 +1109,7 @@ Item 28 — metric place-graph embedding. `bearing` and `metres_per_unit` are op
 | `bundle_id` | yes | `string` |  |  |
 | `description` | no | `string` | `""` |  |
 | `display_name` | yes | `string` |  |  |
+| `elevation_component_id` | no | `string` |  | Pose component ID for inline node elevations and edge deltas. Required when either presence flag is true. The definition must belong to this graph's bundle or a transitive dependency. A cross-graph edge with a delta requires both endpoint graphs to select the same ID. |
 | `is_ephemeral_instance` | no | `boolean` | `false` |  |
 | `metres_per_unit` | no | `number` | `1.0` | Ratio: how many world metres one graph-local unit represents; 1.0 = identity. |
 | `origin_cell_res10` | no | `integer` | `0` |  |

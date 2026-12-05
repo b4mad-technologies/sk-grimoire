@@ -11,6 +11,9 @@
 - Author pose component vocabulary in `[[pose_component_definitions]]`.
   The core fixture supplies `elevation` in `level_index` units for servers
   that apply these rows.
+- Set `elevation_component_id` on place graphs that carry inline elevation
+  and on combat grid blueprints. MF-VAL-415 checks that the selector names
+  a pose component from the owning bundle or a transitive dependency.
 
 - Author machine ports in `[[entity_port_definitions]]` and select a named
   output with `InsertItem.destination.MachinePort.slot_id`. MF-VAL-407 checks

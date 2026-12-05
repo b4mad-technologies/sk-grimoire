@@ -158,6 +158,7 @@ origin_cell_res4 = 0
 origin_cell_res7 = 0
 parent_graph_id = ""
 place_graph_id = "mech_place_graph_instance_move/hub"
+elevation_component_id = "elevation"
 substrate_id = "outdoor"
 
 [[place_graphs]]
@@ -174,6 +175,7 @@ origin_cell_res4 = 0
 origin_cell_res7 = 0
 parent_graph_id = ""
 place_graph_id = "mech_place_graph_instance_move/dungeon_bp"
+elevation_component_id = "elevation"
 substrate_id = "outdoor"
 
 [[place_nodes]]

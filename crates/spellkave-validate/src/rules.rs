@@ -55,6 +55,7 @@ const RULES: &[Rule] = &[
     Rule::Context(|ctx, diags| {
         super::pose_components::validate(ctx.manifest, ctx.applying_manifest, ctx.live, diags)
     }),
+    Rule::Context(|ctx, diags| super::validate_place_elevation(ctx.manifest, ctx.live, diags)),
     Rule::Context(|ctx, diags| {
         super::entity_ports::validate(ctx.manifest, ctx.applying_manifest, ctx.live, diags)
     }),

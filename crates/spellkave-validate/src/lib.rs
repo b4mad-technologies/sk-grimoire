@@ -195,8 +195,8 @@ pub use entity_ports::{
 };
 pub use place_node_admission::MF_VAL_PLACE_NODE_EXTENT_REQUIRED;
 pub use pose_components::{
-    MF_VAL_POSE_COMPONENT_BUNDLE, MF_VAL_POSE_COMPONENT_DUP, MF_VAL_POSE_COMPONENT_ID,
-    MF_VAL_POSE_COMPONENT_OWNER,
+    validate_place_elevation, MF_VAL_PLACE_ELEVATION_COMPONENT, MF_VAL_POSE_COMPONENT_BUNDLE,
+    MF_VAL_POSE_COMPONENT_DUP, MF_VAL_POSE_COMPONENT_ID, MF_VAL_POSE_COMPONENT_OWNER,
 };
 /// Multiple conditions are marked as the steering claim lock.
 pub const MF_VAL_MULTIPLE_CLAIM_LOCKS: &str = "MF-VAL-401";
@@ -3113,6 +3113,7 @@ mod tests {
             bundle_id: "bad".into(),
             substrate_id: "outdoor".into(),
             display_name: "Bad Graph".into(),
+            elevation_component_id: String::new(),
             origin_cell_res10: 0,
             origin_cell_res7: 0,
             origin_cell_res4: 0,

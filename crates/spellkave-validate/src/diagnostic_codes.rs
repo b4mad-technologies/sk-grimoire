@@ -279,6 +279,7 @@ pub const MANIFEST_DIAGNOSTIC_CODES: &[&str] = &[
     crate::MF_VAL_POSE_COMPONENT_OWNER,
     crate::MF_VAL_CAPABILITY_DEFINITION_OWNER,
     crate::MF_VAL_EXTENT_KIND_DEFINITION_OWNER,
+    crate::MF_VAL_PLACE_ELEVATION_COMPONENT,
 ];
 
 /// All diagnostic codes known to the Grimoire crates.

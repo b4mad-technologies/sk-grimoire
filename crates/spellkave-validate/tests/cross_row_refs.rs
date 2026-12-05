@@ -95,6 +95,7 @@ fn place_graph(id: &str, bundle: &str) -> PlaceGraphRow {
         bundle_id: bundle.to_owned(),
         substrate_id: String::new(),
         display_name: id.to_owned(),
+        elevation_component_id: String::new(),
         origin_cell_res10: 0,
         origin_cell_res7: 0,
         origin_cell_res4: 0,

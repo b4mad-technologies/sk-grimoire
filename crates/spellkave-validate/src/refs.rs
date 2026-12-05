@@ -521,6 +521,9 @@ pub struct LiveVocabulary {
     pub metric_owners: BTreeMap<String, String>,
     /// Registered pose components and their owners before bundle clears.
     pub pose_component_owners: BTreeMap<String, String>,
+    /// IDs available to references after planned clears or retractions.
+    /// None means every live owner entry is available.
+    pub surviving_pose_component_ids: Option<BTreeSet<String>>,
     /// `mod_bundle.bundle_id`, already-published (sk-jay0.7.174.23). Widens
     /// `validate_typed_manifest_rows`' `bundles` closure (built from
     /// `manifest.bundles` only) so a delta that redeclares one `place_node`/
@@ -540,6 +543,8 @@ pub struct LiveVocabulary {
     /// graph's own content (its `substrate_id`, in particular: full-row
     /// Uses the existing-graph index without reconstructing `PlaceGraphRow` values.
     pub place_graphs: BTreeMap<String, String>,
+    /// Live graph selectors for node and edge deltas that omit graph rows.
+    pub place_graph_elevation_components: BTreeMap<String, String>,
     /// Lossless spatial ancestry/provenance facts used only for seal admission.
     pub seal_graphs: BTreeMap<String, place_seals::SealGraph>,
     /// `affordance_template.template_id` → `bundle_id`, already-published
@@ -703,6 +708,10 @@ impl LiveVocabulary {
             live.bundles.insert(row.bundle_id.clone());
         }
         for row in &manifest.place_graphs {
+            live.place_graph_elevation_components.insert(
+                row.place_graph_id.clone(),
+                row.elevation_component_id.clone(),
+            );
             live.seal_graphs.insert(
                 row.place_graph_id.clone(),
                 place_seals::SealGraph {
@@ -5376,6 +5385,7 @@ mod outcome_graph_tests {
             bundle_id: bundle_id.into(),
             substrate_id: "test_substrate".into(),
             display_name: place_graph_id.into(),
+            elevation_component_id: String::new(),
             origin_cell_res10: 0,
             origin_cell_res7: 0,
             origin_cell_res4: 0,
