@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use spellkave_format::parse_manifest;
-use spellkave_schema::{Manifest, CORE_BOOTSTRAP_MANIFEST};
+use spellkave_schema::{Manifest, PoseComponentDefinitionRow, CORE_BOOTSTRAP_MANIFEST};
 
 fn core_base(file: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -67,4 +67,17 @@ fn claim_lock_is_authored_in_the_fixture() {
         .map(|row| row.condition_definition_id.as_str())
         .collect();
     assert_eq!(claim_locks, ["core/condition/controlled"]);
+}
+
+#[test]
+fn core_fixture_authors_the_elevation_pose_component() {
+    let fixture = wrapped_fragment("spatial.toml");
+    let elevation = PoseComponentDefinitionRow {
+        component_id: "elevation".into(),
+        bundle_id: "core".into(),
+        unit: "level_index".into(),
+        description: "Elevation expressed as a level index".into(),
+    };
+    assert!(fixture.pose_component_definitions.contains(&elevation));
+    assert!(!genesis().pose_component_definitions.contains(&elevation));
 }

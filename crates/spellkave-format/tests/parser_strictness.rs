@@ -67,6 +67,17 @@ fn unknown_field_in_action_definition_row_is_rejected() {
 }
 
 #[test]
+fn retired_compound_intent_field_is_rejected() {
+    for value in [false, true] {
+        let source = format!(
+            "{}\n[[session_definitions]]\nsession_def_id = \"test/session\"\nbundle_id = \"test\"\ncompound_intent = {value}\n",
+            schema_header()
+        );
+        expect_unknown_field_error(&source, "compound_intent");
+    }
+}
+
+#[test]
 fn retired_items_row_kind_is_rejected_as_unknown_top_level_field() {
     // #1968 B-10: `[[items]]` (and its item_inventory/item_locations/
     // item_states/world_objects/world_object_locations satellites) no

@@ -115,6 +115,7 @@ pub const ROW_KIND_NATURAL_KEY: &[(&str, &str)] = &[
     ("bundles", "bundle_id"),
     ("tag_value_definitions", "tag"),
     ("coordinate_kind_definitions", "coordinate_kind_id"),
+    ("pose_component_definitions", "component_id"),
     ("substrate_definitions", "substrate_id"),
     ("area_shape_definitions", "shape_id"),
     ("location_definitions", "location_def_id"),

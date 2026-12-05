@@ -58,6 +58,7 @@ pub const EXPORT_COVERAGE_GAP: &[&str] = &[
     "metadata_attachments",
     "substrate_definitions",
     "coordinate_kind_definitions",
+    "pose_component_definitions",
     "anchor_kind_definitions",
     "extent_kind_definitions",
     // ADR-0134: same not-yet-reconstructed posture as its vocabulary siblings.
