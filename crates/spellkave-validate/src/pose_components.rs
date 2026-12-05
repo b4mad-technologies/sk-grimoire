@@ -12,7 +12,7 @@ pub const MF_VAL_POSE_COMPONENT_DUP: &str = "MF-VAL-410";
 pub const MF_VAL_POSE_COMPONENT_BUNDLE: &str = "MF-VAL-411";
 /// A pose component is already registered to another bundle.
 pub const MF_VAL_POSE_COMPONENT_OWNER: &str = "MF-VAL-412";
-/// Inline elevation requires a valid, in-scope component selected by its graph.
+/// A graph or combat grid blueprint must select an in-scope elevation component.
 pub const MF_VAL_PLACE_ELEVATION_COMPONENT: &str = "MF-VAL-415";
 
 pub(crate) fn validate(
@@ -70,7 +70,7 @@ pub(crate) fn validate(
     }
 }
 
-/// Validate the pose selectors on place graphs and the inline values they govern.
+/// Validate the pose selectors on place graphs and combat grid blueprints.
 ///
 /// The doctor can pass installed graphs, nodes and edges as manifest rows and
 /// supply the installed dependency and component catalog through `live`.
@@ -100,19 +100,11 @@ pub fn validate_place_elevation(
         Some((owner.as_str(), component))
     };
 
-    // Validate explicit selectors even before authors add any inline values.
     let mut required: BTreeSet<_> = manifest
-        .place_graphs
+        .place_nodes
         .iter()
-        .filter(|r| !r.elevation_component_id.is_empty())
+        .filter(|r| r.pose_elevation_present)
         .map(|r| r.place_graph_id.as_str())
-        .chain(
-            manifest
-                .place_nodes
-                .iter()
-                .filter(|r| r.pose_elevation_present)
-                .map(|r| r.place_graph_id.as_str()),
-        )
         .collect();
     for edge in manifest
         .place_edges
@@ -144,7 +136,38 @@ pub fn validate_place_elevation(
             )),
         }
     }
-    if required.is_empty() {
+    // Validate explicit selectors even before authors add any inline values.
+    let selected = manifest.place_graphs.iter().filter_map(|r| {
+        let id = r.place_graph_id.as_str();
+        (!r.elevation_component_id.is_empty() && !required.contains(id)).then_some(id)
+    });
+    let graph_refs = required.iter().copied().chain(selected).filter_map(|id| {
+        let (bundle, component) = graph_selector(id)?;
+        let blank_message = if required.contains(id) {
+            "inline elevation requires an elevation_component_id"
+        } else {
+            "elevation_component_id must contain a non-whitespace character"
+        };
+        Some((
+            format!("place_graphs[{id}].elevation_component_id"),
+            bundle,
+            component,
+            blank_message,
+        ))
+    });
+    let grid_refs = manifest.combat_grid_blueprints.iter().map(|r| {
+        (
+            format!(
+                "combat_grid_blueprints[{}].elevation_component_id",
+                r.blueprint_id
+            ),
+            r.bundle_id.as_str(),
+            r.elevation_component_id.as_str(),
+            "grid cell elevations require an elevation_component_id",
+        )
+    });
+    let mut references = graph_refs.chain(grid_refs).peekable();
+    if references.peek().is_none() {
         return;
     }
 
@@ -176,13 +199,9 @@ pub fn validate_place_elevation(
             .map(|r| (r.component_id.as_str(), r.bundle_id.as_str())),
     );
 
-    for id in required {
-        let Some((bundle, component)) = graph_selector(id) else {
-            // The graph FK has its own diagnostic for graph-scoped rows.
-            continue;
-        };
+    for (path, bundle, component, blank_message) in references {
         let message = if component.trim().is_empty() {
-            "inline elevation requires an elevation_component_id".into()
+            blank_message.into()
         } else {
             let closure = scope.closure_of(bundle);
             match components.get(component) {
@@ -203,10 +222,6 @@ pub fn validate_place_elevation(
                 None => format!("unknown pose component '{component}'"),
             }
         };
-        diags.push(fatal(
-            MF_VAL_PLACE_ELEVATION_COMPONENT,
-            &format!("place_graphs[{id}].elevation_component_id"),
-            message,
-        ));
+        diags.push(fatal(MF_VAL_PLACE_ELEVATION_COMPONENT, &path, message));
     }
 }

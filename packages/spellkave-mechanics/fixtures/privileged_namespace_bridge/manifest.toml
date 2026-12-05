@@ -300,6 +300,7 @@ display_name = "Read-only Oversight"
 
 [[combat_grid_blueprints]]
 cell_shape_id = "core/area/cube"
+elevation_component_id = "elevation"
 accepts_stacked_occupancy = true
 blueprint_id = "privileged_namespace_bridge/combat-grid"
 bundle_id = "privileged_namespace_bridge"

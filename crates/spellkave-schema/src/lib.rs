@@ -1857,6 +1857,10 @@ pub struct CombatGridBlueprintRow {
     /// Cube-geometry area shape stamped on every generated grid cell.
     /// The shape must belong to this bundle or a transitive `depends_on` bundle.
     pub cell_shape_id: String,
+    /// Pose component ID stamped on the generated graph for its inline cell
+    /// elevations. Required and resolved in the blueprint's dependency scope.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub elevation_component_id: String,
     pub edge_affordance_template_id: String,
     #[serde(default = "default_empty_json_object")]
     pub edge_affordance_bindings_json: String,

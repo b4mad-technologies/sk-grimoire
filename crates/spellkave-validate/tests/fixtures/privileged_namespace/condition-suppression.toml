@@ -766,6 +766,7 @@ combat_grid_blueprint_id = "role_capability_write_gate/combat-grid"
 
 [[combat_grid_blueprints]]
 cell_shape_id = "core/area/cube"
+elevation_component_id = "elevation"
 blueprint_id = "role_capability_write_gate/combat-grid"
 bundle_id = "role_capability_write_gate"
 width = 3

@@ -111,7 +111,11 @@ fn elevation_findings(manifest: &Manifest, live: Option<&LiveVocabulary>) -> Vec
         .filter(|d| d.code == MF_VAL_PLACE_ELEVATION_COMPONENT)
         .map(|d| {
             assert_eq!(d.severity, Severity::Fatal);
-            assert!(d.path.starts_with("place_graphs[") || d.path.starts_with("place_edges["));
+            assert!(
+                d.path.starts_with("place_graphs[")
+                    || d.path.starts_with("place_edges[")
+                    || d.path.starts_with("combat_grid_blueprints[")
+            );
             d.message
         })
         .collect()
@@ -122,6 +126,12 @@ fn inline_nodes_and_edges_require_a_selector_even_when_their_values_are_zero() {
     let mut m = manifest(&["land"], &[(HEIGHT, "land")]);
     m.place_graphs.push(graph("land/hill", ""));
     assert!(elevation_findings(&m, None).is_empty());
+    m.place_graphs[0].elevation_component_id = " ".into();
+    assert_eq!(
+        elevation_findings(&m, None),
+        ["elevation_component_id must contain a non-whitespace character"]
+    );
+    m.place_graphs[0].elevation_component_id.clear();
 
     m.place_nodes.push(node());
     assert_eq!(elevation_findings(&m, None).len(), 1);
@@ -188,5 +198,36 @@ fn live_graphs_supply_selectors_for_headerless_deltas() {
     assert!(
         findings[0].contains("requires matching selectors"),
         "{findings:?}"
+    );
+}
+
+#[test]
+fn grid_blueprints_require_an_in_scope_component_for_generated_elevations() {
+    let mut m = manifest(&["land"], &[]);
+    let mut blueprint: spellkave_schema::CombatGridBlueprintRow = serde_json::from_value(json!({
+        "blueprint_id": "land/grid", "bundle_id": "land", "width": 2, "height": 2,
+        "cell_shape_id": "land/tile", "edge_affordance_template_id": "land/move"
+    }))
+    .unwrap();
+    m.combat_grid_blueprints.push(blueprint.clone());
+    assert_eq!(
+        elevation_findings(&m, None),
+        ["grid cell elevations require an elevation_component_id"]
+    );
+
+    blueprint.elevation_component_id = HEIGHT.into();
+    m.combat_grid_blueprints[0] = blueprint;
+    let live = LiveVocabulary::from_manifest(&manifest(&["survey"], &[(HEIGHT, "survey")]));
+    let findings = elevation_findings(&m, Some(&live));
+    assert_eq!(findings.len(), 1);
+    assert!(
+        findings[0].contains("outside bundle 'land'"),
+        "{findings:?}"
+    );
+    m.bundles[0].depends_on.push("survey".into());
+    assert!(elevation_findings(&m, Some(&live)).is_empty());
+    assert_eq!(
+        elevation_findings(&m, Some(&LiveVocabulary::default())),
+        ["unknown pose component 'survey/height'"]
     );
 }

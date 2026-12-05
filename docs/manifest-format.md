@@ -341,6 +341,7 @@ Reusable session-grid authoring surface. Runtime opens still mint an ephemeral A
 | `edge_affordance_bindings_json` | no | `string` | `"{}"` |  |
 | `edge_affordance_template_id` | yes | `string` |  |  |
 | `edge_overrides_json` | no | `string` | `"[]"` |  |
+| `elevation_component_id` | no | `string` |  | Pose component ID stamped on the generated graph for its inline cell elevations. Required and resolved in the blueprint's dependency scope. |
 | `height` | yes | `integer` |  |  |
 | `topology` | no | `string` | `"4"` |  |
 | `width` | yes | `integer` |  |  |
