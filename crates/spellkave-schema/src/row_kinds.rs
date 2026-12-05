@@ -41,6 +41,8 @@
 /// These fields match `ConditionCapabilityExtentGrantRow` and the server's
 /// authored satellite identity; bundle ownership is separate from identity.
 ///
+/// `entity_port_definitions` uses the pair (entity definition ID, slot ID).
+///
 /// Other satellite/junction kinds named in the header note above
 /// (`entity_definition_initial_*`, `spatial_niche_attachments`,
 /// `actor_capabilities`, `consequence_frame_writes`, `object_state`) are
@@ -48,6 +50,7 @@
 /// of this table — each would need its own field-by-field verification
 /// against its own manifest row struct before being added here.
 pub const ROW_KIND_COMPOSITE_KEY: &[(&str, &[&str])] = &[
+    ("entity_port_definitions", &["entity_def_id", "slot_id"]),
     ("entity_definition_tag", &["entity_def_id", "tag"]),
     ("object_state_definition_tag", &["state_id", "tag"]),
     ("capability_definition_tag", &["capability_id", "tag"]),
@@ -261,6 +264,10 @@ mod tests {
         // satellite has its separately verified four-reference identity;
         // assert its complete field list rather than accepting any length.
         for (kind, fields) in ROW_KIND_COMPOSITE_KEY {
+            if *kind == "entity_port_definitions" {
+                assert_eq!(*fields, ["entity_def_id", "slot_id"]);
+                continue;
+            }
             if *kind == "condition_capability_extent_grants" {
                 assert_eq!(
                     *fields,

@@ -14,43 +14,23 @@ impl BundleScope {
         Self::build_with_live(manifest, &BTreeMap::new())
     }
 
-    pub(crate) fn build_explicit(manifest: &Manifest) -> Self {
-        Self::build_closure(manifest, &BTreeMap::new(), false)
-    }
-
     pub(crate) fn build_with_live(
         manifest: &Manifest,
         live: &BTreeMap<String, BTreeSet<String>>,
     ) -> Self {
-        Self::build_closure(manifest, live, true)
-    }
-
-    fn build_closure(
-        manifest: &Manifest,
-        live: &BTreeMap<String, BTreeSet<String>>,
-        include_implicit_core: bool,
-    ) -> Self {
         // Incoming headers replace their own edges; other live headers are reference facts.
         let mut deps = live.clone();
-        let mut all_bundles: BTreeSet<String> = deps.keys().cloned().collect();
         for row in &manifest.bundles {
-            all_bundles.insert(row.bundle_id.clone());
-            let entry = deps.entry(row.bundle_id.clone()).or_default();
-            entry.clear();
-            for dep in &row.depends_on {
-                entry.insert(dep.clone());
-            }
+            deps.insert(
+                row.bundle_id.clone(),
+                row.depends_on.iter().cloned().collect(),
+            );
         }
-        // Some rules still use the core vocabulary as an implicit baseline.
-        let implicit_core = include_implicit_core.then(|| "core".to_owned());
-        all_bundles.extend(implicit_core.iter().cloned());
 
-        // Transitive closure (small graph; quadratic fixed-point is fine).
         let mut closure: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for bundle in &all_bundles {
+        for bundle in deps.keys() {
             let mut reach: BTreeSet<String> = BTreeSet::new();
             let mut frontier = vec![bundle.clone()];
-            frontier.extend(implicit_core.iter().cloned());
             while let Some(b) = frontier.pop() {
                 if reach.insert(b.clone()) {
                     frontier.extend(deps.get(&b).into_iter().flatten().cloned());
@@ -71,11 +51,9 @@ impl BundleScope {
         }
     }
 
-    /// The transitive `depends_on` closure of `owning_bundle` (including self
-    /// and any implicit baseline), or `None` when the bundle is unknown.
-    /// Used by the reset-boundary
-    /// existence tier to decide whether the full vocabulary is visible: a
-    /// membership check may only reject an unknown token when every bundle in
+    /// The transitive `depends_on` closure of `owning_bundle`, including self,
+    /// or `None` when the bundle is unknown. A membership check may only reject
+    /// an unknown token when every bundle in
     /// the closure is present in the manifest under validation (CR-12).
     pub(crate) fn closure_of(&self, owning_bundle: &str) -> Option<&BTreeSet<String>> {
         self.closure.get(owning_bundle)

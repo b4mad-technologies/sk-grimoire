@@ -354,6 +354,8 @@ pub struct Manifest {
     pub location_traces: Vec<LocationTraceRow>,
     #[serde(default)]
     pub entity_definitions: Vec<EntityDefinitionRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entity_port_definitions: Vec<EntityPortDefinitionRow>,
     #[serde(default)]
     pub entity_definition_tag: Vec<EntityDefinitionTagRow>,
     /// Definition-level initial state-values (#729). Each row seeds an
@@ -623,6 +625,7 @@ impl Default for Manifest {
             place_node_traces: Vec::new(),
             location_traces: Vec::new(),
             entity_definitions: Vec::new(),
+            entity_port_definitions: Vec::new(),
             entity_definition_tag: Vec::new(),
             entity_definition_initial_state: Vec::new(),
             entity_definition_initial_capability: Vec::new(),
@@ -1322,6 +1325,26 @@ pub struct EntityDefinitionRow {
     /// Authored description (#1968) — open string, never load-bearing.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+}
+
+/// A named port shared by all instances of an entity definition. The owner
+/// must have the entity definition in its transitive dependency scope.
+/// MF-VAL-407 checks the port's key and ownership.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EntityPortDefinitionRow {
+    pub entity_def_id: String,
+    /// An authored slot ID unique within the entity definition.
+    pub slot_id: String,
+    pub direction: EntityPortDirection,
+    pub bundle_id: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum EntityPortDirection {
+    In,
+    Out,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2038,6 +2061,10 @@ pub struct ConsequenceFrameWriteRow {
     pub template_id: String,
     pub ordinal: u32,
     /// Externally tagged frame operation; the unit BreakPlaceSeal is a JSON/TOML string.
+    /// For production, `InsertItem.destination.MachinePort` takes
+    /// `machine_port_ref = "machine_port_key:<entity_key>"` and `slot_id`.
+    /// The slot must name an in-scope `out` port on that entity's definition
+    /// (MF-VAL-408). Live admission also resolves runtime `machine_port:<id>` refs.
     pub frame_write: serde_json::Value,
 }
 
@@ -2923,7 +2950,6 @@ pub struct ActorEquipmentSlotRow {
     pub item_key: String,
 }
 
-// MachinePortRow — removed; vocabulary folded into entity_port_definition (Phase 2).
 // MachinePortInventoryRow — removed; folded into entity_containment with non-empty slot_id.
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -3434,6 +3460,7 @@ mod tests {
             "actors",
             "actor_identities",
             "entity_definitions",
+            "entity_port_definitions",
             "equipment_slot_definitions",
             "actor_equipment_slots",
             "anchor_kind_definitions",

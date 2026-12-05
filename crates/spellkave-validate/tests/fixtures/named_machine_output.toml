@@ -1,0 +1,53 @@
+#:schema https://spellkave.dev/schema/world-manifest-1.0.0.json
+schema_version = "1.0.0"
+
+[[bundles]]
+bundle_id = "kiln_lab"
+display_name = "Kiln lab"
+version = "1.0.0"
+author = "test"
+
+[[entity_definitions]]
+entity_def_id = "kiln_lab/kiln"
+bundle_id = "kiln_lab"
+display_name = "Kiln"
+
+[[entity_definitions]]
+entity_def_id = "kiln_lab/slab"
+bundle_id = "kiln_lab"
+display_name = "Slab"
+
+[[entity_port_definitions]]
+entity_def_id = "kiln_lab/kiln"
+bundle_id = "kiln_lab"
+slot_id = "feed"
+direction = "in"
+
+[[entity_port_definitions]]
+entity_def_id = "kiln_lab/kiln"
+bundle_id = "kiln_lab"
+slot_id = "main"
+direction = "out"
+
+[[entity_port_definitions]]
+entity_def_id = "kiln_lab/kiln"
+bundle_id = "kiln_lab"
+slot_id = "chute"
+direction = "out"
+
+[[entities]]
+entity_key = "kiln_lab/machine"
+entity_def_id = "kiln_lab/kiln"
+bundle_id = "kiln_lab"
+kind = "item"
+name = "Kiln"
+place_node_id = ""
+
+[[consequence_templates]]
+template_id = "kiln_lab/fire"
+bundle_id = "kiln_lab"
+
+[[consequence_frame_writes]]
+template_id = "kiln_lab/fire"
+ordinal = 0
+frame_write = { InsertItem = { item_def_id = "kiln_lab/slab", count = 1, destination = { MachinePort = { machine_port_ref = "machine_port_key:kiln_lab/machine", slot_id = "chute" } } } }

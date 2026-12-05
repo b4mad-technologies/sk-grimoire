@@ -463,6 +463,8 @@ const DAMAGE_SLOT: &str = "srd/damage";
 /// enough to re-validate the referenced row's own content.
 #[derive(Default, Clone)]
 pub struct LiveVocabulary {
+    /// World admission supplies a complete catalog for named machine ports.
+    pub entity_ports: Option<crate::EntityPortVocabulary>,
     pub containment: Vocabulary,
     /// Existence and dependency facts for authored selections; no live DSL is reconstructed.
     pub dm: DmVocabulary,
@@ -557,6 +559,7 @@ impl LiveVocabulary {
     /// Same maps the server admission path fills from live tables.
     pub fn from_manifest(manifest: &Manifest) -> Self {
         let mut live = Self {
+            entity_ports: None,
             containment: Vocabulary::from_manifest(manifest),
             bundle_default_extent_shapes: manifest
                 .bundles
@@ -723,6 +726,7 @@ pub fn validate_cross_row_refs_for_apply(
     let mut index = RefIndex::build(manifest);
     index.live_world = live.is_some();
     if let Some(live) = live {
+        index.bundle_scope = BundleScope::build_with_live(manifest, &live.dm.bundle_dependencies);
         for (id, bundle_id) in &live.economy_channels {
             index
                 .economy_channels

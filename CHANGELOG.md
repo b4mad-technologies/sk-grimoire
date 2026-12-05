@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Author machine ports in `[[entity_port_definitions]]` and select a named
+  output with `InsertItem.destination.MachinePort.slot_id`. MF-VAL-407 checks
+  port definitions and MF-VAL-408 checks the output selection.
+- Bundle reference scope follows explicit transitive `depends_on` for every
+  bundle ID. Declare dependencies for references into `core` the same way as
+  references into other bundles. Offline validation can defer unresolved
+  references into reachable bundles that are absent from the input.
+
 - Retired the `Manual.DropItem` condition-hook event path.
 - MF-VAL-399 requires grid cell shapes to come from the blueprint's bundle or
   its explicit dependency closure. Add `core` as a dependency for grids using

@@ -131,8 +131,12 @@ mod tests {
         assert!(failures(&m, None).is_empty());
         m.bundles[1].depends_on.clear();
         assert_eq!(failures(&m, None), [unknown_substrate()]);
-        // Core is implicitly reachable, including its declared dependencies.
         m.bundles[3].depends_on.push("terrain".into());
+        assert_eq!(failures(&m, None), [unknown_substrate()]);
+        let live = LiveVocabulary::from_manifest(&m);
+        assert_eq!(failures(&m, Some(&live)), [unknown_substrate()]);
+        m.bundles[1].depends_on.push("core".into());
+        assert!(failures(&m, Some(&live)).is_empty());
         assert!(failures(&m, None).is_empty());
         m.place_nodes[0].substrate_id = "typo".into();
         assert_eq!(failures(&m, None), [unknown_substrate()]);

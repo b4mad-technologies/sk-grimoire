@@ -29,6 +29,7 @@ use crate::Manifest;
 /// [`crate::row_kinds::ROW_KIND_COMPOSITE_KEY`] describes the narrower
 /// composite keys used by the row-kind query interface.
 pub const ROW_KIND_STORAGE_KEY: &[(&str, &[&str])] = &[
+    ("entity_port_definitions", &["entity_def_id", "slot_id"]),
     ("role_aggregations", &["role_id", "bundle_id"]),
     (
         "actor_capabilities",

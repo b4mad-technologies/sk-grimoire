@@ -17,8 +17,8 @@ pub const MF_VAL_TAG_ALLOWED_CHARACTER: &str = "MF-VAL-296";
 /// `allow_flat_tags = true`. `Warning`.
 pub const MF_VAL_TAG_FLAT: &str = "MF-VAL-297";
 /// A `tag` value whose leading namespace is not covered by any prefix
-/// declared by the owning bundle, a bundle in its `depends_on` closure, or
-/// the always-implicit `core`. `Warning`.
+/// declared by the owning bundle or a bundle in its `depends_on` closure.
+/// `Warning`.
 pub const MF_VAL_TAG_UNDECLARED_PREFIX: &str = "MF-VAL-298";
 /// A `tag_prefixes` entry claiming the reserved `core` namespace (`prefix ==
 /// "core"` or `prefix.starts_with("core.")`). `core.*` is kernel-reserved
@@ -474,7 +474,7 @@ fn validate_undeclared_prefix(
         &format!("{}.tag", occurrence.table),
         format!(
             "{} row '{}' has tag '{}' whose namespace is not declared by bundle '{}', any \
-             bundle in its depends_on closure, or 'core' — add a matching '[[bundle.tag_prefixes]]' \
+             bundle in its depends_on closure — add a matching '[[bundle.tag_prefixes]]' \
              entry",
             occurrence.table, occurrence.owner_id, occurrence.tag, occurrence.bundle_id
         ),

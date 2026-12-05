@@ -70,6 +70,7 @@ pub const EXPORT_COVERAGE_GAP: &[&str] = &[
     "location_definitions",
     "place_node_traces",
     "location_traces",
+    "entity_port_definitions",
     "entity_definition_tag",
     "entity_definition_initial_state",
     "entity_definition_initial_capability",

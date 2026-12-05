@@ -29,6 +29,7 @@ pub mod dm_reference_metadata;
 pub mod dm_route_references;
 pub mod dm_training_references;
 pub mod dsl_macros;
+mod entity_ports;
 pub mod equip_predicate;
 mod equipped_numeric;
 pub mod frontier_capability;
@@ -183,6 +184,9 @@ pub const MF_VAL_SPATIAL_ENTRY_ACTION_SHAPE: &str = "MF-VAL-308";
 /// A non-steering author override is meaningless or internally contradictory.
 pub const MF_VAL_ACTION_NON_STEERING_SHAPE: &str = "MF-VAL-309";
 pub use area_shapes::{MF_VAL_AREA_SHAPE_PARAMS, MF_VAL_GRID_CELL_SHAPE};
+pub use entity_ports::{
+    EntityPortVocabulary, MF_VAL_ENTITY_PORT_DEFINITION, MF_VAL_MACHINE_PORT_DESTINATION,
+};
 pub use place_node_admission::MF_VAL_PLACE_NODE_EXTENT_REQUIRED;
 /// Multiple conditions are marked as the steering claim lock.
 pub const MF_VAL_MULTIPLE_CLAIM_LOCKS: &str = "MF-VAL-401";
@@ -914,7 +918,7 @@ fn validate_typed_manifest_rows(
     // `[[place_graphs]]` header still resolves — see `LiveVocabulary`'s doc
     // comment for why only the bare id (never a full row) is trusted here.
     // An id absent from BOTH the delta and the live set stays fatal.
-    let mut bundles: BTreeSet<&str> = manifest
+    let bundles: BTreeSet<&str> = manifest
         .bundles
         .iter()
         .map(|row| row.bundle_id.as_str())
@@ -942,11 +946,6 @@ fn validate_typed_manifest_rows(
             ));
         }
     }
-    // Capability and extent kind definitions above create owned vocabulary.
-    // The server's staged validate_definition_bundles requires an incoming
-    // header or a surviving mod_bundle row even for "core". The reference
-    // checks below retain the implicit core baseline for standalone manifests.
-    bundles.insert("core");
     for (kind, role, bundle) in manifest
         .role_definitions
         .iter()
@@ -1118,17 +1117,21 @@ fn validate_typed_manifest_rows(
         .iter()
         .map(|row| (row.entity_def_id.as_str(), row.stackable))
         .collect();
-    for row in &manifest.bundles {
-        for dep in &row.depends_on {
-            if !bundles.contains(dep.as_str()) {
-                diags.push(fatal(
-                    MF_VAL_FK_CLOSURE,
-                    "bundles.depends_on",
-                    format!(
-                        "bundle '{}' depends on unknown bundle '{}'",
-                        row.bundle_id, dep
-                    ),
-                ));
+    // Per-file validation may omit dependency bundles. Admission has the
+    // world catalog, so it can reject an edge to an unregistered bundle.
+    if live.is_some() {
+        for row in &manifest.bundles {
+            for dep in &row.depends_on {
+                if !bundles.contains(dep.as_str()) {
+                    diags.push(fatal(
+                        MF_VAL_FK_CLOSURE,
+                        "bundles.depends_on",
+                        format!(
+                            "bundle '{}' depends on unknown bundle '{}'",
+                            row.bundle_id, dep
+                        ),
+                    ));
+                }
             }
         }
     }
@@ -2848,7 +2851,10 @@ mod tests {
     }
 
     fn valid_poisoned_condition_manifest() -> Manifest {
-        let mut manifest = Manifest::default();
+        let mut manifest = Manifest {
+            bundles: vec![core_bundle()],
+            ..Manifest::default()
+        };
         manifest
             .condition_remove_policy_definitions
             .push(ConditionRemovePolicyDefinitionRow {
@@ -3326,7 +3332,6 @@ mod tests {
     #[test]
     fn claim_contention_outcome_requires_an_in_scope_template_and_a_claim_lock() {
         let mut manifest = valid_poisoned_condition_manifest();
-        manifest.bundles.push(core_bundle());
         manifest.bundles.push(spellkave_schema::BundleRow {
             bundle_id: "extra".to_owned(),
             display_name: "Extra".to_owned(),
@@ -3407,6 +3412,7 @@ mod tests {
     #[test]
     fn claim_contention_outcome_checks_installed_bundle_scope_for_headerless_delta() {
         let mut delta = valid_poisoned_condition_manifest();
+        delta.bundles.clear();
         let row = &mut delta.condition_definitions[0];
         row.condition_definition_id = "author/claim".to_owned();
         row.bundle_id = "author".to_owned();
@@ -3969,6 +3975,7 @@ mod tests {
 
         manifest.audience_kind_definitions[0].resolution_shape = "Broadcast".into();
         manifest.audience_kind_definitions[0].bundle_id = "core".into();
+        manifest.bundles.push(core_bundle());
         diagnostics.clear();
         validate_typed_manifest_rows(&manifest, &BTreeSet::new(), None, &mut diagnostics);
         assert!(
