@@ -2082,7 +2082,6 @@ mod tests {
         combat_grid_blueprint_id: &str,
     ) -> SessionDefinitionRow {
         SessionDefinitionRow {
-            compound_intent: false,
             session_def_id: session_def_id.to_owned(),
             bundle_id: bundle.to_owned(),
             participants_pred: String::new(),
@@ -2433,7 +2432,6 @@ mod tests {
     fn sub_tick_session_round_duration_is_rejected() {
         let m = Manifest {
             session_definitions: vec![spellkave_schema::SessionDefinitionRow {
-                compound_intent: false,
                 session_def_id: "test/sub_tick".to_owned(),
                 bundle_id: "test".to_owned(),
                 participants_pred: String::new(),

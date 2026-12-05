@@ -329,6 +329,8 @@ pub struct Manifest {
     #[serde(default)]
     pub coordinate_kind_definitions: Vec<CoordinateKindDefinitionRow>,
     #[serde(default)]
+    pub pose_component_definitions: Vec<PoseComponentDefinitionRow>,
+    #[serde(default)]
     pub anchor_kind_definitions: Vec<AnchorKindDefinitionRow>,
     #[serde(default)]
     pub extent_kind_definitions: Vec<ExtentKindDefinitionRow>,
@@ -615,6 +617,7 @@ impl Default for Manifest {
             movement_defaults: Vec::new(),
             substrate_definitions: Vec::new(),
             coordinate_kind_definitions: Vec::new(),
+            pose_component_definitions: Vec::new(),
             anchor_kind_definitions: Vec::new(),
             extent_kind_definitions: Vec::new(),
             distance_metric_definitions: Vec::new(),
@@ -1214,6 +1217,17 @@ pub struct CoordinateKindDefinitionRow {
     pub description: String,
 }
 
+/// Registers the unit of a pose component (ADR-0174, step 6).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PoseComponentDefinitionRow {
+    pub component_id: String,
+    pub bundle_id: String,
+    pub unit: String,
+    #[serde(default)]
+    pub description: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SubstrateDefinitionRow {
@@ -1790,11 +1804,6 @@ pub struct SessionDefinitionRow {
     /// automatic grid unless the reducer caller passes explicit grid extent.
     #[serde(default)]
     pub combat_grid_blueprint_id: String,
-    /// The session carries a compound intent: `mt_advance_compound_intent`
-    /// advances only a session of a definition with this flag. Default
-    /// `false`.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub compound_intent: bool,
     /// Retired (MF-VAL-406). Set `combat_grid_blueprints.edge_affordance_template_id` on the referenced blueprint.
     #[serde(
         default,

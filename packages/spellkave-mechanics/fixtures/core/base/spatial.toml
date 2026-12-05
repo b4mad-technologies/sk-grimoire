@@ -1,3 +1,9 @@
+[[pose_component_definitions]]
+component_id = "elevation"
+bundle_id = "core"
+unit = "level_index"
+description = "Elevation expressed as a level index"
+
 [[area_shape_definitions]]
 bundle_id = "core"
 description = "Sphere/ellipsoid centred on origin. radius_m is the required fallback; optional per-axis radii override it."
