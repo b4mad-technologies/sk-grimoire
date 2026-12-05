@@ -333,7 +333,7 @@ movement_cost_expression_source = ""
 niche_id = "core/item"
 outcome_template_id = "core/pickup/outcome"
 predicate_bool = false
-predicate_source = 'actor.has_capability("core/pickup") && target.has_niche("core.item") && target.state("core/grounded") == true'
+predicate_source = 'actor.has_capability("core/pickup") && target.has_niche("core.item") && target.grounded'
 range_m = 0.0
 reads_occupancy = false
 stratification_ok = true
@@ -1402,7 +1402,7 @@ description = "Entity tagged as a core item and currently grounded."
 display_name = "Core Item"
 niche_id = "core/item"
 provider = "place"
-predicate_source = 'target.has_niche("core.item") && target.state("core/grounded") == true'
+predicate_source = 'target.has_niche("core.item") && target.grounded'
 
 [[niche_definitions]]
 bundle_id = "core"
@@ -1410,7 +1410,7 @@ description = "Entity tagged as a core item and currently owned."
 display_name = "Core Owned Item"
 niche_id = "core/owned_item"
 provider = "place"
-predicate_source = 'target.has_niche("core.item") && target.state("core/owned") == true'
+predicate_source = 'target.has_niche("core.item") && target.owned'
 
 [[niche_definitions]]
 bundle_id = "core"
@@ -1434,7 +1434,7 @@ description = "Inspect an item or local point of interest."
 display_name = "Inspect Item"
 niche_id = "core/inspect"
 provider = "place"
-predicate_source = 'target.state("core/owned") == true'
+predicate_source = 'target.owned'
 
 [[niche_definitions]]
 bundle_id = "core"
@@ -1442,7 +1442,7 @@ description = "Drop an inventory item at the current place node."
 display_name = "Drop Item"
 niche_id = "core/drop"
 provider = "place"
-predicate_source = 'target.state("core/owned") == true'
+predicate_source = 'target.owned'
 
 [[niche_definitions]]
 bundle_id = "core"
@@ -1458,7 +1458,7 @@ description = "A deterministic first communication primitive."
 display_name = "Communication"
 niche_id = "core/social_communication"
 provider = "place"
-predicate_source = 'target.state("core/grounded") == true'
+predicate_source = 'target.grounded'
 
 [[niche_definitions]]
 bundle_id = "core"
