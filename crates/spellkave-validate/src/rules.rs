@@ -34,6 +34,9 @@ const RULES: &[Rule] = &[
     Rule::Context(|ctx, diags| {
         validate_typed_manifest_rows(ctx.manifest, ctx.existing_node_ids, ctx.live, diags)
     }),
+    Rule::Context(|ctx, diags| {
+        super::definition_owners::validate(ctx.applying_manifest, ctx.live, diags)
+    }),
     Rule::Context(|ctx, diags| instance_owner::validate(ctx.applying_manifest, diags)),
     Rule::Context(|ctx, diags| {
         containment_policy::validate(

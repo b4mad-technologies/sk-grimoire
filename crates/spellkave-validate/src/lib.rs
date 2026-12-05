@@ -12,6 +12,7 @@ mod area_shapes;
 pub mod autonomy_jobs;
 pub mod containment_policy;
 mod containment_vocabulary;
+mod definition_owners;
 pub mod diagnostic_codes;
 mod diagnostic_ids;
 pub mod dm_acts;
@@ -101,6 +102,10 @@ pub use visibility::{
 };
 
 pub use affordance_selection::MF_VAL_DUPLICATE_NICHE_OUTCOME_TEMPLATE;
+
+pub use definition_owners::{
+    MF_VAL_CAPABILITY_DEFINITION_OWNER, MF_VAL_EXTENT_KIND_DEFINITION_OWNER,
+};
 
 pub use refs::privileged_namespace::{
     bootstrap_capability_ids, MF_VAL_ACTOR_CAPABILITY_REF, MF_VAL_FORGED_BINDING_SOURCE,
@@ -281,9 +286,9 @@ pub fn validate_manifest_with_existing_nodes(
 }
 
 /// Like [`validate_manifest_with_existing_nodes`], additionally given
-/// `live` — sk-pm7's existence-only live vocabulary
-/// (`refs::LiveVocabulary`). `None` for every offline caller (identical to
-/// [`validate_manifest_with_existing_nodes`]). An authoritative live-world
+/// `live` — reference and ownership facts from the world or an on-disk bundle
+/// (`refs::LiveVocabulary`). Without those facts, this is identical to
+/// [`validate_manifest_with_existing_nodes`]. An authoritative live-world
 /// view can contain zero rows. The presence of `live`
 /// flips the Class-6 frame-write checks (`MF_VAL_FRAME_WRITE_RESOURCE_REF` /
 /// `MF_VAL_FRAME_WRITE_CHANNEL_REF`) from sk-zqc's per-file closure-
@@ -932,25 +937,6 @@ fn validate_typed_manifest_rows(
                 .flat_map(|l| l.bundles.iter().map(String::as_str)),
         )
         .collect();
-    for (table, id, bundle) in manifest
-        .capability_definitions
-        .iter()
-        .map(|r| ("capability_definitions", &r.capability_id, &r.bundle_id))
-        .chain(
-            manifest
-                .extent_kind_definitions
-                .iter()
-                .map(|r| ("extent_kind_definitions", &r.kind_id, &r.bundle_id)),
-        )
-    {
-        if bundle.trim().is_empty() || !bundles.contains(bundle.as_str()) {
-            diags.push(fatal(
-                MF_VAL_FK_CLOSURE,
-                &format!("{table}.bundle_id"),
-                format!("definition '{id}' requires a registered, nonempty bundle; got '{bundle}'"),
-            ));
-        }
-    }
     for (kind, role, bundle) in manifest
         .role_definitions
         .iter()
@@ -3957,6 +3943,98 @@ mod tests {
         assert_eq!(failures(&m, Some(&live)), 0);
         m.bundles.push(core_bundle());
         assert_eq!(failures(&m, None), 0);
+    }
+
+    #[test]
+    fn definition_updates_check_original_rows_against_registered_owners() {
+        let owner_codes = [
+            MF_VAL_FK_CLOSURE,
+            MF_VAL_CAPABILITY_DEFINITION_OWNER,
+            MF_VAL_EXTENT_KIND_DEFINITION_OWNER,
+        ];
+        let findings = |diagnostics: Vec<Diagnostic>| {
+            diagnostics
+                .into_iter()
+                .filter(|d| owner_codes.contains(&d.code.as_str()))
+                .collect::<Vec<_>>()
+        };
+        let mut installed: Manifest = serde_json::from_value(serde_json::json!({
+            "schema_version": "1.0.0",
+            "capability_definitions": [{"capability_id":"test.read","bundle_id":"core","actor_kind":"Player","display_name":"Read","description":""}],
+            "extent_kind_definitions": [{"kind_id":"room","bundle_id":"core","resolution_shape":"PlaceGraph","description":""}]
+        })).unwrap();
+        installed.bundles.push(core_bundle());
+        let mut live = LiveVocabulary::from_manifest(&installed);
+        let mut applying = installed.clone();
+        applying.bundles.clear();
+        assert!(findings(validate_manifest_with_world(
+            &applying,
+            &BTreeSet::new(),
+            Some(&live)
+        ))
+        .is_empty());
+
+        // A declared dependency permits references to core, while its keys
+        // still belong to core. Keep the owner facts even after a planned clear.
+        applying.bundles.push(core_bundle());
+        applying.bundles.push(spellkave_schema::BundleRow {
+            bundle_id: "addon".into(),
+            depends_on: vec!["core".into()],
+            ..core_bundle()
+        });
+        applying.capability_definitions[0].bundle_id = "addon".into();
+        applying.extent_kind_definitions[0].bundle_id = "addon".into();
+        live.bundles.remove("core");
+        let takeover = findings(validate_manifest_with_world(
+            &applying,
+            &BTreeSet::new(),
+            Some(&live),
+        ));
+        assert_eq!(
+            takeover
+                .iter()
+                .map(|d| (d.code.as_str(), d.path.as_str(), &d.severity))
+                .collect::<Vec<_>>(),
+            [
+                (
+                    MF_VAL_CAPABILITY_DEFINITION_OWNER,
+                    "capability_definitions[test.read].bundle_id",
+                    &Severity::Fatal
+                ),
+                (
+                    MF_VAL_EXTENT_KIND_DEFINITION_OWNER,
+                    "extent_kind_definitions[room].bundle_id",
+                    &Severity::Fatal
+                ),
+            ]
+        );
+        assert!(takeover.iter().all(|d| d.message.contains("'core'")));
+        // A header or row added only for reference resolution is outside the
+        // submission. The registration check still uses surviving live bundles.
+        let augmented = applying.clone();
+        applying.bundles.clear();
+        let diagnostics = validate_manifest_with_world_for_apply(
+            &augmented,
+            &applying,
+            &BTreeSet::new(),
+            Some(&live),
+        );
+        assert_eq!(
+            diagnostics
+                .iter()
+                .filter(|d| d.code == MF_VAL_FK_CLOSURE)
+                .count(),
+            2
+        );
+        applying.capability_definitions.clear();
+        applying.extent_kind_definitions.clear();
+        assert!(findings(validate_manifest_with_world_for_apply(
+            &augmented,
+            &applying,
+            &BTreeSet::new(),
+            Some(&live),
+        ))
+        .is_empty());
     }
 
     #[test]

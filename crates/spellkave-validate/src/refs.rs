@@ -450,7 +450,9 @@ const WEAPON_TAG: &str = "srd.weapon";
 /// (`actor.wielded_item.source('srd/damage')`, sk-84i.2).
 const DAMAGE_SLOT: &str = "srd/damage";
 
-/// Existence-only live index (id → bundle_id) for definition kinds
+/// Live reference and ownership facts for manifest validation.
+///
+/// Existence-only indexes (id → bundle_id) cover definition kinds
 /// that do not require full-row reconstruction:
 /// wholesale `economy_channel_definitions`/`modifier_template` augmentation
 /// would splice live rows into `manifest.economy_channel_definitions` /
@@ -470,6 +472,8 @@ pub struct LiveVocabulary {
     pub dm: DmVocabulary,
     /// Authored extent vocabulary uses existing kernel resolution shapes.
     pub extent_shapes: BTreeMap<String, String>,
+    /// Registered extent-kind IDs and their owners before bundle clears.
+    pub extent_kind_owners: BTreeMap<String, String>,
     /// Authoritative live roles; retained separately to detect foreign takeover.
     pub roles: BTreeMap<String, spellkave_schema::RoleDefinitionRow>,
     pub role_aggregations: Vec<spellkave_schema::RoleAggregationRow>,
@@ -477,6 +481,8 @@ pub struct LiveVocabulary {
     pub role_subjects: BTreeMap<String, (String, bool)>,
     /// Definitions carrying the live player-seat tag, including definitions with no actor yet.
     pub playable_entity_definitions: BTreeSet<String>,
+    /// Registered capability IDs and their owners before bundle clears.
+    /// Also used to resolve capability references.
     pub capabilities: BTreeMap<String, String>,
     /// `economy_channel_definitions.id` → `bundle_id`, already-published.
     pub economy_channels: BTreeMap<String, String>,
@@ -561,7 +567,7 @@ pub struct DmVocabulary {
 }
 
 impl LiveVocabulary {
-    /// Existence-only index of an on-disk bundle (sk-vjh.2 `--against <path>`).
+    /// Reference and ownership facts from an on-disk bundle (sk-vjh.2 `--against <path>`).
     /// Same maps the server admission path fills from live tables.
     pub fn from_manifest(manifest: &Manifest) -> Self {
         let mut live = Self {
@@ -585,6 +591,11 @@ impl LiveVocabulary {
                 .pose_component_definitions
                 .iter()
                 .map(|r| (r.component_id.clone(), r.bundle_id.clone()))
+                .collect(),
+            extent_kind_owners: manifest
+                .extent_kind_definitions
+                .iter()
+                .map(|r| (r.kind_id.clone(), r.bundle_id.clone()))
                 .collect(),
             containment: Vocabulary::from_manifest(manifest),
             bundle_default_extent_shapes: manifest
