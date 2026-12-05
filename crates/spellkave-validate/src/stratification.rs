@@ -68,6 +68,9 @@ pub fn tables_read_by_predicate(expr: &spellkave_dsl::Expression) -> BTreeSet<St
             Op::HasNiche(_) => {
                 tables.insert("actor".to_string());
             }
+            Op::ReadTargetPlacement(_) => {
+                tables.insert("actor_spatial_location".to_string());
+            }
             Op::HasStatus(_) => {
                 tables.insert("status_effect".to_string());
             }

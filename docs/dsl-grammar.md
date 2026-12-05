@@ -106,6 +106,24 @@ Examples:
 
 - `actor.stat('core/strength')`
 
+### ReadTargetPlacement
+
+Expression kind: `predicate`. Returns: `Bool`.
+
+Written as DSL text.
+
+| Arg | Shape |
+|---|---|
+| `term` | target.grounded\|target.owned\|target.contained |
+
+- `target.grounded` is true for every entity target, including self and entities selected by binding extent. For an item target it tests whether the item itself is on the ground. `target.owned` includes items carried or equipped by the acting body. `target.contained` tests loose carriage directly inside a grounded non-body container.
+- Exactly one term is true for a classified target. Reading placement without a classification raises an unknown-field error.
+- Replace `target.has_niche('core/<term>')` and `target.state('core/<term>')` with `target.<term>`. Replace `actor.has_capability('core/owned')` with `target.owned`. Reapply the manifest to recompile stored expressions. To expose a niche to clients, define a bundle-owned niche with a placement predicate.
+
+Examples:
+
+- `target.grounded`
+
 ### ReadKernelFact
 
 Expression kind: `predicate|outcome`. Returns: `Int`.

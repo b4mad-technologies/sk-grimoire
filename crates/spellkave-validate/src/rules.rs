@@ -74,6 +74,7 @@ const RULES: &[Rule] = &[
     Rule::Manifest(validate_condition_authoring),
     Rule::Manifest(validate_item_dsl_sources),
     Rule::Manifest(equipped_numeric::validate),
+    Rule::Manifest(super::validate_niche_predicates),
     Rule::Manifest(validate_affordance_predicate_locality),
     Rule::Manifest(validate_affordance_predicate_stratification),
     Rule::Manifest(validate_prompt_predicate_locality),

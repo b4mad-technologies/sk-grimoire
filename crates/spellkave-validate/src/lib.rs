@@ -1922,6 +1922,20 @@ fn validate_predicate_source(
     }
 }
 
+fn validate_niche_predicates(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
+    let macros = dsl_macros::dsl_macro_compiler_definitions(manifest);
+    for row in &manifest.niche_definitions {
+        validate_predicate_source(
+            &row.predicate_source,
+            "niche_definitions.predicate_source",
+            "niche_definition",
+            &row.niche_id,
+            &macros,
+            diags,
+        );
+    }
+}
+
 fn validate_item_dsl_sources(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
     let macros = dsl_macros::dsl_macro_compiler_definitions(manifest);
     for row in &manifest.entity_definition_item_dsl_source {

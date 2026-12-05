@@ -117,6 +117,7 @@ fn classify_op(op: &Op, event_bounded: bool) -> LocalityClass {
         | Op::ReadResourceMin(rf) => classify_subject(&rf.subject, event_bounded),
         // ADR-0175: a kernel fact is read on its one fixed subject, the same
         // classification as a field read on that subject.
+        Op::ReadTargetPlacement(_) => LocalityClass::Place,
         Op::ReadKernelFact(read) => classify_subject(&read.fact.subject(), event_bounded),
 
         Op::HasCapability(hc) => classify_subject(&hc.subject, event_bounded),
@@ -273,6 +274,7 @@ fn op_reads_target_subject(op: &Op) -> bool {
         | Op::ReadBool(rf)
         | Op::ReadResourceMax(rf)
         | Op::ReadResourceMin(rf) => subject_is_target(&rf.subject),
+        Op::ReadTargetPlacement(_) => true,
         Op::ReadKernelFact(read) => subject_is_target(&read.fact.subject()),
         Op::HasCapability(hc) => subject_is_target(&hc.subject),
         Op::HasItem(hi) => subject_is_target(&hi.subject),
@@ -339,6 +341,7 @@ pub fn predicate_reads_occupancy(expr: &Expression) -> bool {
         | Op::ReadBool(_)
         | Op::ReadResourceMax(_)
         | Op::ReadResourceMin(_)
+        | Op::ReadTargetPlacement(_)
         | Op::ReadKernelFact(_)
         | Op::HasCapability(_)
         | Op::HasItem(_)

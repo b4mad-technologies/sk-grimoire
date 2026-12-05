@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::{
     validate_expression_for_insert, ArithmeticOp, CompareOp, Dice, EvaluationRng, EventRef,
     Expression, ExpressionKind, KernelFact, Node, NodeId, Op, SourceSpan, SubjectRef,
-    ValidationError, ValueType,
+    TargetPlacement, ValidationError, ValueType,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -227,6 +227,8 @@ pub struct EvaluationContext {
     /// (ADR-0035 D-4 absent-not-zero). Set them with
     /// [`EvaluationContext::set_kernel_fact`].
     pub kernel_facts: Vec<KernelFactValue>,
+    /// Placement of the current target, when classified by the caller.
+    pub target_placement: Option<TargetPlacement>,
 }
 
 impl EvaluationContext {
@@ -1198,6 +1200,14 @@ impl<R: EvaluationRng> EvaluationState<'_, R> {
                         field_id: op.field_id.clone(),
                     })
             }
+            Op::ReadTargetPlacement(expected) => self
+                .facts
+                .target_placement
+                .map(|actual| RuntimeValue::Bool(actual == *expected))
+                .ok_or_else(|| EvaluationError::UnknownField {
+                    subject: SubjectRef::Target,
+                    field_id: expected.term().into(),
+                }),
             Op::ReadKernelFact(op) => self
                 .facts
                 .kernel_fact(op.fact)
@@ -2497,9 +2507,9 @@ mod tests {
     // the 36th and 37th arms are sk-ct8.2 (#30)'s per-entity resource bound
     // reads `ReadResourceMax`/`ReadResourceMin`; the 38th is ADR-0105's
     // `PeersNearTarget`; the 39th is ADR-0134 D-3's `OccupantsAt`; the 40th is
-    // ADR-0175's `ReadKernelFact`.
+    // ADR-0175's `ReadKernelFact`; the 41st is its `ReadTargetPlacement` leaf.
     #[test]
-    fn k_op_arm_set_pinned_at_40_with_read_kernel_fact() {
+    fn k_op_arm_set_pinned_at_41_with_target_placement() {
         fn discriminant(op: &Op) -> u32 {
             match op {
                 Op::BoolLiteral(_) => 1,
@@ -2542,6 +2552,7 @@ mod tests {
                 Op::PeersNearTarget(_) => 38,
                 Op::OccupantsAt(_) => 39,
                 Op::ReadKernelFact(_) => 40,
+                Op::ReadTargetPlacement(_) => 41,
             }
         }
         assert_eq!(
@@ -2634,6 +2645,10 @@ mod tests {
             })),
             39,
             "OccupantsAt keeps discriminant 39"
+        );
+        assert_eq!(
+            discriminant(&Op::ReadTargetPlacement(TargetPlacement::Owned)),
+            41
         );
         // ADR-0175 added the 40th arm: ReadKernelFact.
         assert_eq!(
@@ -4455,20 +4470,14 @@ mod tests {
         // behave identically under offer mode and the real evaluator — the
         // new entry point changes nothing for the overwhelming majority of
         // authored predicates that were never the bug.
-        let expr = parse(
-            r#"actor.has_capability("core/pickup") && target.state("core/grounded") == true"#,
-        );
+        let expr = parse(r#"actor.has_capability("core/pickup") && target.grounded"#);
         let limits = EvaluationLimits::for_expression(&expr);
         let facts = EvaluationContext {
             capabilities: vec![SubjectIdFact {
                 subject: SubjectRef::Actor,
                 id: "core/pickup".into(),
             }],
-            bool_fields: vec![SubjectBoolFact {
-                subject: SubjectRef::Target,
-                field_id: "core/grounded".into(),
-                value: true,
-            }],
+            target_placement: Some(TargetPlacement::Grounded),
             ..EvaluationContext::default()
         };
 

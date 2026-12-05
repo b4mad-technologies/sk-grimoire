@@ -85,6 +85,7 @@ fn no_draws() -> DeterministicRng {
 /// "shared minimal fact contexts" directive.
 fn base_context() -> EvaluationContext {
     let mut context = base_context_without_kernel_facts();
+    context.target_placement = Some(spellkave_dsl::TargetPlacement::Grounded);
     context.set_kernel_fact(spellkave_dsl::KernelFact::DispatchArgQuantity, 3);
     context
 }
@@ -372,6 +373,15 @@ fn documented_expectations() -> Vec<(&'static str, &'static str, DslExampleExpec
                 context: base_context,
                 rng: no_draws,
                 expect: 0,
+            },
+        ),
+        (
+            "ReadTargetPlacement",
+            "target.grounded",
+            DslExampleExpect::Predicate {
+                context: base_context,
+                rng: no_draws,
+                expect: true,
             },
         ),
         (
