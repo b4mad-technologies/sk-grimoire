@@ -41,6 +41,7 @@ pub mod npc_documents;
 pub mod numeric_dependencies;
 pub mod observation;
 mod place_node_admission;
+mod pose_components;
 mod reference_scope;
 pub mod refs;
 pub use refs::roles::{
@@ -188,6 +189,10 @@ pub use entity_ports::{
     EntityPortVocabulary, MF_VAL_ENTITY_PORT_DEFINITION, MF_VAL_MACHINE_PORT_DESTINATION,
 };
 pub use place_node_admission::MF_VAL_PLACE_NODE_EXTENT_REQUIRED;
+pub use pose_components::{
+    MF_VAL_POSE_COMPONENT_BUNDLE, MF_VAL_POSE_COMPONENT_DUP, MF_VAL_POSE_COMPONENT_ID,
+    MF_VAL_POSE_COMPONENT_OWNER,
+};
 /// Multiple conditions are marked as the steering claim lock.
 pub const MF_VAL_MULTIPLE_CLAIM_LOCKS: &str = "MF-VAL-401";
 /// A claim contention outcome is configured on a condition that is not a claim lock.

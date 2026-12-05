@@ -509,6 +509,12 @@ pub struct LiveVocabulary {
     pub actions: BTreeMap<String, String>,
     /// Fixed OpenSession.session_def_id → owning authored bundle.
     pub session_definitions: BTreeMap<String, String>,
+    /// Surviving registered action-economy IDs and their owning bundles.
+    pub scheduler_owners: BTreeMap<String, String>,
+    pub grid_owners: BTreeMap<String, String>,
+    pub metric_owners: BTreeMap<String, String>,
+    /// Registered pose components and their owners before bundle clears.
+    pub pose_component_owners: BTreeMap<String, String>,
     /// `mod_bundle.bundle_id`, already-published (sk-jay0.7.174.23). Widens
     /// `validate_typed_manifest_rows`' `bundles` closure (built from
     /// `manifest.bundles` only) so a delta that redeclares one `place_node`/
@@ -560,6 +566,26 @@ impl LiveVocabulary {
     pub fn from_manifest(manifest: &Manifest) -> Self {
         let mut live = Self {
             entity_ports: None,
+            scheduler_owners: manifest
+                .turn_scheduler
+                .iter()
+                .map(|r| (r.id.clone(), r.bundle_id.clone()))
+                .collect(),
+            grid_owners: manifest
+                .combat_grid_blueprints
+                .iter()
+                .map(|r| (r.blueprint_id.clone(), r.bundle_id.clone()))
+                .collect(),
+            metric_owners: manifest
+                .distance_metric_definitions
+                .iter()
+                .map(|r| (r.metric_id.clone(), r.bundle_id.clone()))
+                .collect(),
+            pose_component_owners: manifest
+                .pose_component_definitions
+                .iter()
+                .map(|r| (r.component_id.clone(), r.bundle_id.clone()))
+                .collect(),
             containment: Vocabulary::from_manifest(manifest),
             bundle_default_extent_shapes: manifest
                 .bundles

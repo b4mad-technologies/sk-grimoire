@@ -58,7 +58,6 @@ pub const EXPORT_COVERAGE_GAP: &[&str] = &[
     "metadata_attachments",
     "substrate_definitions",
     "coordinate_kind_definitions",
-    "pose_component_definitions",
     "anchor_kind_definitions",
     "extent_kind_definitions",
     // ADR-0134: same not-yet-reconstructed posture as its vocabulary siblings.
@@ -71,7 +70,6 @@ pub const EXPORT_COVERAGE_GAP: &[&str] = &[
     "location_definitions",
     "place_node_traces",
     "location_traces",
-    "entity_port_definitions",
     "entity_definition_tag",
     "entity_definition_initial_state",
     "entity_definition_initial_capability",
@@ -190,6 +188,13 @@ mod tests {
                 *kind == "*" || properties.contains_key(*kind),
                 "'{kind}' is not a manifest row kind"
             );
+        }
+    }
+
+    #[test]
+    fn exporter_reconstructs_entity_ports_and_pose_components() {
+        for kind in ["entity_port_definitions", "pose_component_definitions"] {
+            assert!(!EXPORT_COVERAGE_GAP.contains(&kind));
         }
     }
 

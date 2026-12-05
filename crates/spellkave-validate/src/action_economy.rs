@@ -26,7 +26,9 @@
 //!      dependency's declarations are absent (a downstream bundle validated
 //!      per-file), the token is trusted — the same leniency cross-row refs use
 //!      for absent targets, so `just validate <downstream-file>` never
-//!      false-rejects a boundary its dependency owns.
+//!      false-rejects a boundary its dependency owns. Registered bundle
+//!      headers establish reachability for deltas, but only authored headers
+//!      mark the vocabulary as available (sk-server ADR-0146 G-2).
 //!
 //! `scheduler_kind` keeps its `const` legal set: `round_robin` is a substrate
 //! concept, not world vocabulary, and is not the 5e-shape CR-12 targets.
@@ -41,7 +43,7 @@
 //! E, reaction-trigger → F-impl). Codes MF-VAL-234..239 are reserved for these.
 
 use crate::reference_scope::{resolve_scoped_ref, BundleScope, RefResolution};
-use crate::{Diagnostic, Severity};
+use crate::{Diagnostic, LiveVocabulary, Severity};
 use spellkave_schema::{EconomyChannelDefinitionRow, Manifest};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -157,15 +159,47 @@ pub const MF_VAL_SESSION_DEF_PARTICIPANTS: &str = "MF-VAL-398";
 /// `economy_channel_definitions` + `turn_scheduler` sections; slice C adds the
 /// `affordance_template` budget/recharge field FK + boundary resolution.
 pub fn validate_action_economy(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
-    validate_economy_channel_definitions(manifest, diags);
+    validate_action_economy_with_world(manifest, manifest, None, diags);
+}
+
+/// Validate an action-economy projection with registered owner and dependency facts.
+///
+/// `manifest` includes the authored rows and any reference rows reconstructed for
+/// validation. Pass the original submission as `authored` so reconstructed
+/// headers cannot make an unavailable boundary declaration look like a typo.
+/// An authored dependency closure can be supplied as part of the submission.
+pub fn validate_action_economy_with_world(
+    manifest: &Manifest,
+    authored: &Manifest,
+    live: Option<&LiveVocabulary>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let scope = match live {
+        Some(live) => BundleScope::build_with_live(manifest, &live.dm.bundle_dependencies),
+        None => BundleScope::build(manifest),
+    };
+    let boundaries = BoundaryVocabulary {
+        scope: &scope,
+        authored_bundles: authored
+            .bundles
+            .iter()
+            .map(|b| b.bundle_id.as_str())
+            .collect(),
+        owners: manifest
+            .boundary_definitions
+            .iter()
+            .map(|b| (b.id.as_str(), b.bundle_id.as_str()))
+            .collect(),
+    };
+    validate_economy_channel_definitions(manifest, &boundaries, diags);
     let macros = crate::dsl_macros::dsl_macro_compiler_definitions(manifest);
     validate_turn_scheduler(manifest, &macros, diags);
-    validate_session_definitions(manifest, diags);
+    validate_session_definitions(manifest, live, &scope, diags);
     validate_session_turn_eligibility(manifest, &macros, diags);
     validate_session_participants(manifest, &macros, diags);
-    validate_combat_grid_blueprints(manifest, diags);
-    validate_affordance_template_action_economy(manifest, diags);
-    validate_boundary_fireability(manifest, diags);
+    validate_combat_grid_blueprints(manifest, live, &scope, diags);
+    validate_affordance_template_action_economy(manifest, &boundaries, diags);
+    validate_boundary_fireability(manifest, &boundaries, diags);
     validate_reaction_eligibility(manifest, &macros, diags);
     validate_reaction_trigger(manifest, &macros, diags);
 }
@@ -178,23 +212,43 @@ struct FireBoundarySource<'a> {
     bundle_id: &'a str,
 }
 
+struct BoundaryVocabulary<'a> {
+    scope: &'a BundleScope,
+    authored_bundles: BTreeSet<&'a str>,
+    owners: BTreeMap<&'a str, &'a str>,
+}
+
+impl BoundaryVocabulary<'_> {
+    fn resolve(&self, bundle: &str, boundary: &str) -> RefResolution {
+        // With no header, only same-bundle declarations are provably reachable.
+        if self.scope.closure_of(bundle).is_none()
+            && self
+                .owners
+                .get(boundary)
+                .is_some_and(|owner| *owner != bundle)
+        {
+            return RefResolution::Trusted;
+        }
+        resolve_scoped_ref(
+            bundle,
+            boundary,
+            &self.owners,
+            self.scope,
+            &self.authored_bundles,
+        )
+    }
+}
+
 /// D-4's fireable-or-rejected rule. A boundary reference is live only when
 /// the turn kernel raises it itself or an in-scope authored consequence can
 /// raise it through `FrameWriteOp::FireBoundary`. The complete reference set
 /// is channel `resets_on`, affordance `recharges_on`, boundary-relative
 /// condition expiry, and boundary-armed autonomy jobs.
-fn validate_boundary_fireability(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
-    let scope = BundleScope::build(manifest);
-    let present: BTreeSet<&str> = manifest
-        .bundles
-        .iter()
-        .map(|b| b.bundle_id.as_str())
-        .collect();
-    let boundary_bundle: BTreeMap<&str, &str> = manifest
-        .boundary_definitions
-        .iter()
-        .map(|b| (b.id.as_str(), b.bundle_id.as_str()))
-        .collect();
+fn validate_boundary_fireability(
+    manifest: &Manifest,
+    boundaries: &BoundaryVocabulary<'_>,
+    diags: &mut Vec<Diagnostic>,
+) {
     let template_bundle: BTreeMap<&str, &str> = manifest
         .consequence_templates
         .iter()
@@ -218,13 +272,7 @@ fn validate_boundary_fireability(manifest: &Manifest, diags: &mut Vec<Diagnostic
     let valid_sources: Vec<_> = sources
         .into_iter()
         .filter(|source| {
-            match resolve_scoped_ref(
-                source.bundle_id,
-                source.boundary_id,
-                &boundary_bundle,
-                &scope,
-                &present,
-            ) {
+            match boundaries.resolve(source.bundle_id, source.boundary_id) {
                 RefResolution::InScope | RefResolution::Trusted => true,
                 RefResolution::OutOfScope { decl_bundle } => {
                     diags.push(Diagnostic {
@@ -269,7 +317,7 @@ fn validate_boundary_fireability(manifest: &Manifest, diags: &mut Vec<Diagnostic
         if row.next_fire_at_ms.is_some() || boundary.is_empty() || row.owner_actor == 0 {
             continue;
         }
-        match resolve_scoped_ref(&row.bundle_id, boundary, &boundary_bundle, &scope, &present) {
+        match boundaries.resolve(&row.bundle_id, boundary) {
             RefResolution::InScope => {
                 autonomy_boundary_refs.push((
                     boundary,
@@ -313,7 +361,7 @@ fn validate_boundary_fireability(manifest: &Manifest, diags: &mut Vec<Diagnostic
 
     let mut validate_reference = |boundary: &str, bundle_id: &str, path: String| {
         if !matches!(
-            resolve_scoped_ref(bundle_id, boundary, &boundary_bundle, &scope, &present),
+            boundaries.resolve(bundle_id, boundary),
             RefResolution::InScope
         ) {
             // The existing FK validators own out-of-scope/unknown errors; an
@@ -322,7 +370,12 @@ fn validate_boundary_fireability(manifest: &Manifest, diags: &mut Vec<Diagnostic
         }
         let kernel_fired = KERNEL_FIRED_BOUNDARIES.contains(&boundary);
         let authored_source = valid_sources.iter().any(|source| {
-            source.boundary_id == boundary && scope.in_scope(bundle_id, source.bundle_id)
+            source.boundary_id == boundary
+                && (bundle_id == source.bundle_id
+                    || boundaries
+                        .scope
+                        .closure_of(bundle_id)
+                        .is_some_and(|closure| closure.contains(source.bundle_id)))
         });
         if !kernel_fired && !authored_source {
             diags.push(Diagnostic {
@@ -625,22 +678,11 @@ fn validate_reaction_trigger(
     }
 }
 
-fn validate_economy_channel_definitions(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
-    let scope = BundleScope::build(manifest);
-    // Authored reset-boundary vocabulary: token id -> declaring bundle_id.
-    let boundary_bundle: BTreeMap<&str, &str> = manifest
-        .boundary_definitions
-        .iter()
-        .map(|b| (b.id.as_str(), b.bundle_id.as_str()))
-        .collect();
-    // Bundles whose `[[bundles]]` row is present in this manifest. Empty for a
-    // bare rows file (no topology) — then the existence tier never fires.
-    let present: BTreeSet<&str> = manifest
-        .bundles
-        .iter()
-        .map(|b| b.bundle_id.as_str())
-        .collect();
-
+fn validate_economy_channel_definitions(
+    manifest: &Manifest,
+    boundaries: &BoundaryVocabulary<'_>,
+    diags: &mut Vec<Diagnostic>,
+) {
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     for row in &manifest.economy_channel_definitions {
         if !seen.insert(row.id.as_str()) {
@@ -654,7 +696,7 @@ fn validate_economy_channel_definitions(manifest: &Manifest, diags: &mut Vec<Dia
                 details: None,
             });
         }
-        validate_resets_on(row, &scope, &boundary_bundle, &present, diags);
+        validate_resets_on(row, boundaries, diags);
         // #1241 soft guard: an off-turn-eligible class with zero capacity is a
         // dead class (always exhausted) — its off-turn actions can never fire.
         if row.off_turn_eligible && row.pool_ms_per_round == 0 {
@@ -684,18 +726,10 @@ fn validate_economy_channel_definitions(manifest: &Manifest, diags: &mut Vec<Dia
 /// doc for the two-tier rule (scope / existence).
 fn validate_resets_on(
     row: &EconomyChannelDefinitionRow,
-    scope: &BundleScope,
-    boundary_bundle: &BTreeMap<&str, &str>,
-    present: &BTreeSet<&str>,
+    boundaries: &BoundaryVocabulary<'_>,
     diags: &mut Vec<Diagnostic>,
 ) {
-    match resolve_scoped_ref(
-        &row.bundle_id,
-        &row.resets_on,
-        boundary_bundle,
-        scope,
-        present,
-    ) {
+    match boundaries.resolve(&row.bundle_id, &row.resets_on) {
         RefResolution::InScope | RefResolution::Trusted => {}
         RefResolution::OutOfScope { decl_bundle } => {
             diags.push(Diagnostic {
@@ -743,7 +777,11 @@ fn validate_resets_on(
 /// `boundary_definitions` (the same vocabulary `resets_on` uses — warden
 /// condition 7). Both are scoped by the affordance template's `depends_on`
 /// closure and stay lenient when a dependency's declarations are absent.
-fn validate_affordance_template_action_economy(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
+fn validate_affordance_template_action_economy(
+    manifest: &Manifest,
+    boundaries: &BoundaryVocabulary<'_>,
+    diags: &mut Vec<Diagnostic>,
+) {
     // Nothing authored → nothing to resolve (the common case — most affordances
     // are outside the action economy).
     let any_field = manifest
@@ -764,11 +802,6 @@ fn validate_affordance_template_action_economy(manifest: &Manifest, diags: &mut 
         .economy_channel_definitions
         .iter()
         .map(|c| (c.id.as_str(), c.bundle_id.as_str()))
-        .collect();
-    let boundary_bundle: BTreeMap<&str, &str> = manifest
-        .boundary_definitions
-        .iter()
-        .map(|b| (b.id.as_str(), b.bundle_id.as_str()))
         .collect();
     // Composition FK target space (slice D): every authored affordance_template
     // is a legal `composes` sub-id, scoped by the using template's depends_on
@@ -838,7 +871,7 @@ fn validate_affordance_template_action_economy(manifest: &Manifest, diags: &mut 
         }
 
         if let Some(boundary) = t.recharges_on.as_deref().filter(|s| !s.is_empty()) {
-            match resolve_scoped_ref(&t.bundle_id, boundary, &boundary_bundle, &scope, &present) {
+            match boundaries.resolve(&t.bundle_id, boundary) {
                 RefResolution::InScope | RefResolution::Trusted => {}
                 RefResolution::OutOfScope { decl_bundle } => diags.push(Diagnostic {
                     code: MF_VAL_RECHARGES_ON.to_owned(),
@@ -1304,19 +1337,37 @@ fn validate_session_participants(
 }
 
 /// ADR-0037 D-H: validate `[[session_definitions]]` rows.
-/// Checks `turn_scheduler_id` FK resolves when non-empty (within this manifest)
-/// and combat-grid blueprints resolve through the bundle dependency closure.
-fn validate_session_definitions(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
-    let scheduler_ids: std::collections::HashSet<&str> = manifest
-        .turn_scheduler
-        .iter()
-        .map(|s| s.id.as_str())
+/// Nonempty scheduler and blueprint references resolve through explicit bundle dependencies.
+fn validate_session_definitions(
+    manifest: &Manifest,
+    live: Option<&LiveVocabulary>,
+    scope: &BundleScope,
+    diags: &mut Vec<Diagnostic>,
+) {
+    if manifest.session_definitions.is_empty() {
+        return;
+    }
+    let scheduler_bundle: BTreeMap<&str, &str> = live
+        .into_iter()
+        .flat_map(|live| &live.scheduler_owners)
+        .map(|(id, owner)| (id.as_str(), owner.as_str()))
+        .chain(
+            manifest
+                .turn_scheduler
+                .iter()
+                .map(|row| (row.id.as_str(), row.bundle_id.as_str())),
+        )
         .collect();
-    let scope = BundleScope::build(manifest);
-    let blueprint_bundle: BTreeMap<&str, &str> = manifest
-        .combat_grid_blueprints
-        .iter()
-        .map(|row| (row.blueprint_id.as_str(), row.bundle_id.as_str()))
+    let blueprint_bundle: BTreeMap<&str, &str> = live
+        .into_iter()
+        .flat_map(|live| &live.grid_owners)
+        .map(|(id, owner)| (id.as_str(), owner.as_str()))
+        .chain(
+            manifest
+                .combat_grid_blueprints
+                .iter()
+                .map(|row| (row.blueprint_id.as_str(), row.bundle_id.as_str())),
+        )
         .collect();
     let present: BTreeSet<&str> = manifest
         .bundles
@@ -1364,28 +1415,37 @@ fn validate_session_definitions(manifest: &Manifest, diags: &mut Vec<Diagnostic>
                 details: None,
             });
         }
-        if !row.turn_scheduler_id.is_empty()
-            && !scheduler_ids.contains(row.turn_scheduler_id.as_str())
-        {
-            diags.push(Diagnostic {
-                code: MF_VAL_SESSION_DEF_SCHEDULER_FK.to_owned(),
-                severity: Severity::Fatal,
-                message: format!(
-                    "session_definition '{}' turn_scheduler_id '{}' not found in this manifest's turn_scheduler rows",
-                    row.session_def_id, row.turn_scheduler_id
-                ),
-                path: format!("session_definitions[{}].turn_scheduler_id", row.session_def_id),
-                span: None,
-                hint: Some("ensure the referenced turn_scheduler row is in the same or a dependency bundle".to_owned()),
-                details: None,
-            });
+        if !row.turn_scheduler_id.is_empty() {
+            let scheduler = row.turn_scheduler_id.as_str();
+            let message = match scheduler_bundle.get(scheduler) {
+                Some(owner) if scope.in_scope(&row.bundle_id, owner) => None,
+                Some(owner) => Some(format!(
+                    "turn scheduler '{scheduler}' belongs to '{owner}', outside the dependency closure of '{}'",
+                    row.bundle_id
+                )),
+                None => Some(format!(
+                    "session_definition '{}' turn_scheduler_id '{scheduler}' not found in the turn scheduler catalog",
+                    row.session_def_id
+                )),
+            };
+            if let Some(message) = message {
+                diags.push(Diagnostic {
+                    code: MF_VAL_SESSION_DEF_SCHEDULER_FK.to_owned(),
+                    severity: Severity::Fatal,
+                    message,
+                    path: format!("session_definitions[{}].turn_scheduler_id", row.session_def_id),
+                    span: None,
+                    hint: Some("ensure the referenced turn_scheduler row is in the same or a dependency bundle".to_owned()),
+                    details: None,
+                });
+            }
         }
         if !row.combat_grid_blueprint_id.is_empty() {
             match resolve_scoped_ref(
                 row.bundle_id.as_str(),
                 row.combat_grid_blueprint_id.as_str(),
                 &blueprint_bundle,
-                &scope,
+                scope,
                 &present,
             ) {
                 RefResolution::InScope | RefResolution::Trusted => {}
@@ -1443,8 +1503,15 @@ fn round_duration_is_whole_ticks(round_duration_ms: u64, fiction_ms_per_tick: u6
         || (fiction_ms_per_tick > 0 && round_duration_ms.is_multiple_of(fiction_ms_per_tick))
 }
 
-fn validate_combat_grid_blueprints(manifest: &Manifest, diags: &mut Vec<Diagnostic>) {
-    let scope = BundleScope::build(manifest);
+fn validate_combat_grid_blueprints(
+    manifest: &Manifest,
+    live: Option<&LiveVocabulary>,
+    scope: &BundleScope,
+    diags: &mut Vec<Diagnostic>,
+) {
+    if manifest.combat_grid_blueprints.is_empty() {
+        return;
+    }
     let macros = crate::dsl_macros::dsl_macro_compiler_definitions(manifest);
     let template_bundle: BTreeMap<&str, &str> = manifest
         .affordance_templates
@@ -1456,13 +1523,16 @@ fn validate_combat_grid_blueprints(manifest: &Manifest, diags: &mut Vec<Diagnost
         .iter()
         .map(|b| b.bundle_id.as_str())
         .collect();
-    // Authored metric vocabulary: metric id -> declaring bundle. The world
-    // server seeds no metric (sk-server ADR-0174); a metric of an already-live
-    // prior apply is admitted by the world-aware validation.
-    let metric_bundle: BTreeMap<&str, &str> = manifest
-        .distance_metric_definitions
-        .iter()
-        .map(|row| (row.metric_id.as_str(), row.bundle_id.as_str()))
+    let metric_bundle: BTreeMap<&str, &str> = live
+        .into_iter()
+        .flat_map(|live| &live.metric_owners)
+        .map(|(id, owner)| (id.as_str(), owner.as_str()))
+        .chain(
+            manifest
+                .distance_metric_definitions
+                .iter()
+                .map(|row| (row.metric_id.as_str(), row.bundle_id.as_str())),
+        )
         .collect();
     for row in &manifest.combat_grid_blueprints {
         if row.width == 0 || row.height == 0 {
@@ -1516,7 +1586,7 @@ fn validate_combat_grid_blueprints(manifest: &Manifest, diags: &mut Vec<Diagnost
             "edge_affordance_template_id",
             row.edge_affordance_template_id.as_str(),
             &template_bundle,
-            &scope,
+            scope,
             &present,
             diags,
         );
@@ -1526,7 +1596,7 @@ fn validate_combat_grid_blueprints(manifest: &Manifest, diags: &mut Vec<Diagnost
                 row.blueprint_id.as_str(),
                 metric_id,
                 &metric_bundle,
-                &scope,
+                scope,
                 &present,
                 diags,
             );
@@ -1536,7 +1606,7 @@ fn validate_combat_grid_blueprints(manifest: &Manifest, diags: &mut Vec<Diagnost
             &macros,
             row,
             &template_bundle,
-            &scope,
+            scope,
             &present,
             diags,
         );
@@ -1640,7 +1710,7 @@ fn validate_combat_grid_blueprints(manifest: &Manifest, diags: &mut Vec<Diagnost
                     &format!("edge_overrides_json[{index}].affordance_template_id"),
                     template_id,
                     &template_bundle,
-                    &scope,
+                    scope,
                     &present,
                     diags,
                 );
@@ -2107,6 +2177,122 @@ mod tests {
     }
 
     #[test]
+    fn headerless_economy_references_use_live_transitive_owners_and_incoming_replacements() {
+        let metric = |bundle: &str| spellkave_schema::DistanceMetricDefinitionRow {
+            metric_id: "metric".into(),
+            metric_shape: "Chebyshev".into(),
+            bundle_id: bundle.into(),
+            description: String::new(),
+        };
+        let mut registered_scheduler = scheduler("turn", "round_robin", false);
+        registered_scheduler.bundle_id = "rules".into();
+        let world = Manifest {
+            bundles: vec![
+                bundle("consumer", &["bridge"]),
+                bundle("bridge", &["rules"]),
+                bundle("rules", &[]),
+                bundle("other", &[]),
+            ],
+            turn_scheduler: vec![registered_scheduler.clone()],
+            combat_grid_blueprints: vec![combat_grid_blueprint("grid", "rules", "")],
+            distance_metric_definitions: vec![metric("rules")],
+            ..Manifest::default()
+        };
+        let live = LiveVocabulary::from_manifest(&world);
+        let mut session = session_definition("session", "consumer", "grid");
+        session.turn_scheduler_id = "turn".into();
+        let mut grid = combat_grid_blueprint("incoming-grid", "consumer", "");
+        grid.distance_metric_id = Some("metric".into());
+        let delta = Manifest {
+            session_definitions: vec![session],
+            combat_grid_blueprints: vec![grid],
+            ..Manifest::default()
+        };
+        let fk_codes = [
+            MF_VAL_SESSION_DEF_SCHEDULER_FK,
+            MF_VAL_COMBAT_GRID_BLUEPRINT_REF,
+            MF_VAL_COMBAT_GRID_BLUEPRINT_DISTANCE_METRIC_REF,
+        ];
+        let findings = |m: &Manifest| {
+            crate::validate_manifest_with_world(m, &BTreeSet::new(), Some(&live))
+                .into_iter()
+                .filter(|d| fk_codes.contains(&d.code.as_str()))
+                .map(|d| d.code)
+                .collect::<BTreeSet<_>>()
+        };
+        let rejected = fk_codes.into_iter().map(str::to_owned).collect();
+        assert!(findings(&delta).is_empty());
+
+        let mut changed_edges = delta.clone();
+        changed_edges.bundles.push(bundle("bridge", &[]));
+        assert_eq!(findings(&changed_edges), rejected);
+
+        registered_scheduler.bundle_id = "other".into();
+        let mut replaced = delta;
+        replaced.turn_scheduler.push(registered_scheduler);
+        replaced
+            .combat_grid_blueprints
+            .push(combat_grid_blueprint("grid", "other", ""));
+        replaced.distance_metric_definitions.push(metric("other"));
+        assert_eq!(findings(&replaced), rejected);
+    }
+
+    #[test]
+    fn boundary_references_distinguish_authored_closure_from_registered_headers() {
+        let mut delta = Manifest {
+            economy_channel_definitions: vec![class("pool", "consumer", "turn_start")],
+            affordance_templates: vec![aff("recharge", "consumer", None, Some("turn_start"))],
+            boundary_definitions: vec![boundary("turn_start", "rules")],
+            ..Manifest::default()
+        };
+        let headers = vec![
+            bundle("consumer", &["bridge"]),
+            bundle("bridge", &["rules"]),
+            bundle("rules", &[]),
+        ];
+        let live = LiveVocabulary::from_manifest(&Manifest {
+            bundles: headers.clone(),
+            ..Manifest::default()
+        });
+        let findings = |projection: &Manifest, authored: &Manifest| {
+            crate::validate_manifest_with_world_for_apply(
+                projection,
+                authored,
+                &BTreeSet::new(),
+                Some(&live),
+            )
+            .into_iter()
+            .filter(|d| [MF_VAL_CHANNEL_RESETS_ON, MF_VAL_RECHARGES_ON].contains(&d.code.as_str()))
+            .map(|d| d.code)
+            .collect::<BTreeSet<_>>()
+        };
+        let rejected = [MF_VAL_CHANNEL_RESETS_ON, MF_VAL_RECHARGES_ON]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        assert!(findings(&delta, &delta).is_empty());
+
+        let mut offline_fragment = delta.clone();
+        offline_fragment.boundary_definitions[0].id = "custom".into();
+        offline_fragment.economy_channel_definitions[0].resets_on = "custom".into();
+        offline_fragment.affordance_templates[0].recharges_on = Some("custom".into());
+        let mut diagnostics = Vec::new();
+        validate_action_economy(&offline_fragment, &mut diagnostics);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+
+        let mut changed_edges = delta.clone();
+        changed_edges.bundles.push(bundle("bridge", &[]));
+        assert_eq!(findings(&changed_edges, &changed_edges), rejected);
+
+        delta.economy_channel_definitions[0].resets_on = "turn_strat".into();
+        delta.affordance_templates[0].recharges_on = Some("turn_strat".into());
+        let mut projection = delta.clone();
+        projection.bundles = headers;
+        assert!(findings(&projection, &delta).is_empty());
+        assert_eq!(findings(&projection, &projection), rejected);
+    }
+
+    #[test]
     fn retired_grid_keys_are_rejected_on_presence() {
         let session = serde_json::json!({"session_def_id":"test/session", "bundle_id":"core"});
         for field in [
@@ -2210,7 +2396,7 @@ mod tests {
         };
 
         let mut diags = Vec::new();
-        validate_session_definitions(&m, &mut diags);
+        validate_session_definitions(&m, None, &BundleScope::build(&m), &mut diags);
         assert!(
             diags.is_empty(),
             "expected dependency ref to resolve: {diags:?}"
@@ -2239,7 +2425,7 @@ mod tests {
         };
 
         let mut diags = Vec::new();
-        validate_session_definitions(&m, &mut diags);
+        validate_session_definitions(&m, None, &BundleScope::build(&m), &mut diags);
         assert_eq!(codes(&diags), vec![MF_VAL_COMBAT_GRID_BLUEPRINT_REF]);
     }
 
@@ -2256,7 +2442,7 @@ mod tests {
         };
 
         let mut diags = Vec::new();
-        validate_session_definitions(&m, &mut diags);
+        validate_session_definitions(&m, None, &BundleScope::build(&m), &mut diags);
         assert!(
             diags.is_empty(),
             "expected partial manifest to trust dependency ref: {diags:?}"
@@ -2280,7 +2466,7 @@ mod tests {
         };
 
         let mut diags = Vec::new();
-        validate_session_definitions(&m, &mut diags);
+        validate_session_definitions(&m, None, &BundleScope::build(&m), &mut diags);
         assert_eq!(codes(&diags), vec![MF_VAL_COMBAT_GRID_BLUEPRINT_REF]);
     }
 
