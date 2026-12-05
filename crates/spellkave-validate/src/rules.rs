@@ -50,6 +50,9 @@ const RULES: &[Rule] = &[
     Rule::Manifest(super::frontier_capability::validate),
     Rule::Manifest(area_shapes::validate_area_shape_params),
     Rule::Context(|ctx, diags| {
+        super::pose_components::validate(ctx.manifest, ctx.applying_manifest, ctx.live, diags)
+    }),
+    Rule::Context(|ctx, diags| {
         super::entity_ports::validate(ctx.manifest, ctx.applying_manifest, ctx.live, diags)
     }),
     Rule::Context(|ctx, diags| {
@@ -87,7 +90,14 @@ const RULES: &[Rule] = &[
             diags,
         )
     }),
-    Rule::Manifest(action_economy::validate_action_economy),
+    Rule::Context(|ctx, diags| {
+        action_economy::validate_action_economy_with_world(
+            ctx.manifest,
+            ctx.applying_manifest,
+            ctx.live,
+            diags,
+        )
+    }),
     Rule::Manifest(affordance_selection::validate_affordance_selection_ambiguity),
     Rule::Manifest(affordance_selection::validate_stochastic_affordance_overlap),
     Rule::Manifest(affordance_selection::validate_duplicate_niche_outcome_templates),
