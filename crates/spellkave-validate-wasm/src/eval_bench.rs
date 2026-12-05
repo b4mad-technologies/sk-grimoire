@@ -228,6 +228,7 @@ pub fn build_evaluation_context(
     let mut channel_pools = Vec::<ChannelPoolFact>::new();
     let mut event_kind: Option<String> = None;
     let mut roll_modifier_bias: Option<ComposedRollBias> = None;
+    let mut target_placement = None;
     let mut kernel_facts = Vec::<spellkave_dsl::KernelFactValue>::new();
 
     // Seed manifest roll tables
@@ -584,6 +585,16 @@ pub fn build_evaluation_context(
                     });
                 }
             }
+            "target_placement" => {
+                target_placement = Some(
+                    val.as_str()
+                        .and_then(spellkave_dsl::TargetPlacement::from_term)
+                        .ok_or_else(|| AuthorFactsError::InvalidFactValue {
+                            message: "target_placement must be grounded, owned, or contained"
+                                .into(),
+                        })?,
+                );
+            }
             "kernel" => {
                 // ADR-0175: kernel-computed facts, keyed by their term, e.g.
                 // `{ "world.tick": 100, "actor.dispatch_arg_quantity": 2 }`.
@@ -927,6 +938,7 @@ pub fn build_evaluation_context(
         channel_pools,
         event_kind,
         roll_modifier_bias,
+        target_placement,
         kernel_facts,
     })
 }
@@ -1575,6 +1587,7 @@ mod tests {
             "session": { "tag": ["combat"] },
             "world": { "stat": { "tick": 100 } },
             "kernel": { "world.tick": 42 },
+            "target_placement": "contained",
             "actor.wielded_item": { "stat": { "reach": 5 } },
             "actor.equipped_item:main_hand": { "stat": { "bonus": 2 } },
             "binding:party": { "text": { "leader": "gandalf" } },
@@ -1620,6 +1633,10 @@ mod tests {
             && f.field_id == "leader"
             && f.value == "gandalf"));
         assert_eq!(ctx.event_kind.as_deref(), Some("attack"));
+        assert_eq!(
+            ctx.target_placement,
+            Some(spellkave_dsl::TargetPlacement::Contained)
+        );
         assert_eq!(ctx.kernel_fact(spellkave_dsl::KernelFact::Tick), Some(42));
         assert!(ctx.int_fields.iter().any(|f| matches!(&f.subject, SubjectRef::Event(EventRef::Detail { field_id }) if field_id == "dmg") && f.value == 8));
     }

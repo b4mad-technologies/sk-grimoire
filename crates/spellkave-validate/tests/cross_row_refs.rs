@@ -4492,3 +4492,26 @@ fn shared_handover_note_bounds_are_utf8_bytes() {
         .iter()
         .any(|d| d.code == "MF-VAL-382" && d.severity == Severity::Fatal));
 }
+
+#[test]
+fn authored_niche_validates_placement_and_reports_both_migrations() {
+    let mut m = base_manifest();
+    m.niche_definitions
+        .push(spellkave_schema::NicheDefinitionRow {
+            bundle_id: "core".into(),
+            niche_id: "core/on_floor".into(),
+            provider: "entity".into(),
+            display_name: "On the floor".into(),
+            description: String::new(),
+            predicate_source: "target.grounded".into(),
+        });
+    let path = "niche_definitions.predicate_source";
+    assert!(!validate_manifest(&m).iter().any(|d| d.path == path));
+    for method in ["has_niche", "state"] {
+        m.niche_definitions[0].predicate_source = format!("target.{method}('core/grounded')");
+        assert!(validate_manifest(&m).iter().any(|d| d.path == path
+            && d.code == spellkave_validate::MF_VAL_PREDICATE_PARSE
+            && d.severity == Severity::Fatal
+            && d.message.contains("target.grounded")));
+    }
+}

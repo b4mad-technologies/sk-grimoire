@@ -321,6 +321,30 @@ impl KernelFact {
     }
 }
 
+/// Placement derived for the target by the caller (server ADR-0174 D-3.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TargetPlacement {
+    Grounded,
+    Owned,
+    Contained,
+}
+
+impl TargetPlacement {
+    pub fn term(self) -> &'static str {
+        match self {
+            Self::Grounded => "grounded",
+            Self::Owned => "owned",
+            Self::Contained => "contained",
+        }
+    }
+
+    pub fn from_term(term: &str) -> Option<Self> {
+        [Self::Grounded, Self::Owned, Self::Contained]
+            .into_iter()
+            .find(|placement| placement.term() == term)
+    }
+}
+
 /// `Op::ReadKernelFact`: reads one [`KernelFact`] (ADR-0175).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadKernelFact {
@@ -728,6 +752,18 @@ pub fn dsl_reference() -> DslReference {
                     "`location` is not a number-read subject — `location.stat(...)` does not parse.",
                 ],
                 vec!["actor.stat('core/strength')"],
+            ),
+            dsl_operator(
+                "ReadTargetPlacement",
+                "predicate",
+                ValueType::Bool,
+                vec![dsl_arg("term", "target.grounded|target.owned|target.contained")],
+                vec![
+                    "`target.grounded` tests whether the target itself is on the ground. `target.owned` includes items carried or equipped by the acting body. `target.contained` tests loose carriage directly inside a grounded non-body container.",
+                    "Exactly one term is true for a classified target. Reading placement without a classification raises an unknown-field error.",
+                    "Replace `target.has_niche('core/<term>')` and `target.state('core/<term>')` with `target.<term>`. Reapply the manifest to recompile stored expressions. To expose a niche to clients, define a bundle-owned niche with a placement predicate.",
+                ],
+                vec!["target.grounded"],
             ),
             dsl_operator(
                 "ReadKernelFact",
@@ -1342,6 +1378,7 @@ pub enum Op {
     /// (`world.tick`, `actor.dispatch_arg_quantity`, …). Appended last to keep
     /// the variant order of stored trees.
     ReadKernelFact(ReadKernelFact),
+    ReadTargetPlacement(TargetPlacement),
 }
 
 impl Op {
@@ -1370,6 +1407,7 @@ impl Op {
             Op::BoolLiteral(_)
             | Op::IntLiteral(_)
             | Op::TextLiteral(_)
+            | Op::ReadTargetPlacement(_)
             | Op::ReadKernelFact(_)
             | Op::ImpliedByCount(_)
             | Op::ParticipantTagGroupCount(_)
@@ -1411,6 +1449,7 @@ impl Op {
             Op::ReadResourceMax(_) => "ReadResourceMax",
             Op::ReadResourceMin(_) => "ReadResourceMin",
             Op::ReadKernelFact(_) => "ReadKernelFact",
+            Op::ReadTargetPlacement(_) => "ReadTargetPlacement",
             Op::HasCapability(_) => "HasCapability",
             Op::HasItem(_) => "HasItem",
             Op::HasNiche(_) => "HasNiche",
@@ -1501,6 +1540,7 @@ impl Op {
             | Op::ReadBool(_)
             | Op::ReadResourceMax(_)
             | Op::ReadResourceMin(_)
+            | Op::ReadTargetPlacement(_)
             | Op::ReadKernelFact(_)
             | Op::HasCapability(_)
             | Op::HasItem(_)
@@ -1554,6 +1594,7 @@ impl Op {
             | Op::ReadBool(_)
             | Op::ReadResourceMax(_)
             | Op::ReadResourceMin(_)
+            | Op::ReadTargetPlacement(_)
             | Op::ReadKernelFact(_)
             | Op::HasCapability(_)
             | Op::HasItem(_)
@@ -3131,7 +3172,14 @@ impl Parser<'_> {
                     if err
                         .diagnostics
                         .first()
-                        .map(|d| d.code == MF_DSL_UNKNOWN_PRIMITIVE)
+                        .map(|d| {
+                            matches!(
+                                d.code,
+                                MF_DSL_UNKNOWN_PRIMITIVE
+                                    | MF_DSL_KERNEL_FACT_SPELLING
+                                    | MF_DSL_KERNEL_FACT_SUBJECT
+                            )
+                        })
                         .unwrap_or(false) =>
                 {
                     return Err(err);
@@ -3174,13 +3222,43 @@ impl Parser<'_> {
     fn parse_method_bool(&mut self) -> Result<NodeId, ParseFailure> {
         let subject = self.parse_subject()?;
         self.expect_simple(TokenKind::Dot, MF_DSL_EXPECTED_DOT, "expected `.`")?;
+        let span = self.peek().span;
         let method = self.expect_ident(MF_DSL_EXPECTED_METHOD, "expected method name")?;
+        if !matches!(subject, SubjectRef::Binding(_)) {
+            if let Some(placement) = TargetPlacement::from_term(&method) {
+                if subject != SubjectRef::Target {
+                    return Err(ParseFailure::single(
+                        MF_DSL_KERNEL_FACT_SUBJECT,
+                        format!("read target placement as `target.{method}`"),
+                        span,
+                    ));
+                }
+                let node = self.add_node(ValueType::Bool, Op::ReadTargetPlacement(placement));
+                return self.parse_bool_suffix(node);
+            }
+        }
         self.expect_simple(TokenKind::LParen, MF_DSL_EXPECTED_LPAREN, "expected `(`")?;
         let arg = self.expect_string_or_binding_path(
             MF_DSL_EXPECTED_STRING,
             "expected string literal or binding path",
         )?;
         self.expect_simple(TokenKind::RParen, MF_DSL_EXPECTED_RPAREN, "expected `)`")?;
+
+        if subject == SubjectRef::Target && matches!(method.as_str(), "has_niche" | "state") {
+            if let Some(placement) = arg
+                .strip_prefix("core/")
+                .and_then(TargetPlacement::from_term)
+            {
+                return Err(ParseFailure::single(
+                    MF_DSL_KERNEL_FACT_SPELLING,
+                    format!(
+                        "replace `target.{method}('{arg}')` with `target.{}`",
+                        placement.term()
+                    ),
+                    span,
+                ));
+            }
+        }
 
         let node_id = match method.as_str() {
             "has_capability" => self.add_node(
@@ -3250,6 +3328,10 @@ impl Parser<'_> {
             }
         };
 
+        self.parse_bool_suffix(node_id)
+    }
+
+    fn parse_bool_suffix(&mut self, node_id: NodeId) -> Result<NodeId, ParseFailure> {
         if matches!(self.peek().kind, TokenKind::EqEq | TokenKind::Ne) {
             let negate = matches!(self.peek().kind, TokenKind::Ne);
             self.pos += 1;
@@ -3669,6 +3751,13 @@ impl Parser<'_> {
                 // ADR-0175: a kernel-computed fact is a term of its own, read
                 // on its one subject. A binding subject keeps its own fields.
                 if !matches!(subject_ref, SubjectRef::Binding(_)) {
+                    if TargetPlacement::from_term(&field).is_some() {
+                        return Err(ParseFailure::single(
+                            MF_DSL_EXPECTED_INT,
+                            format!("`target.{field}` is a boolean placement predicate"),
+                            token.span,
+                        ));
+                    }
                     if let Some(fact) = KernelFact::from_term(&field) {
                         if fact.subject() != subject_ref {
                             return Err(ParseFailure::single(
@@ -4443,6 +4532,7 @@ mod tests {
                 scope: "to_node".to_owned(),
                 excluding_condition_definition_id: Some("srd/condition/dead".to_owned()),
             }),
+            Op::ReadTargetPlacement(TargetPlacement::Grounded),
             Op::ReadKernelFact(ReadKernelFact {
                 fact: KernelFact::Tick,
             }),
