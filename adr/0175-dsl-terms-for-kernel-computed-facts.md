@@ -145,3 +145,26 @@ string ids alive in content and hides where they are used.
 - ADR-0035 D-4 (sk-server): a missing fact is not zero.
 - ADR-0045 and ADR-0155 D-8 (sk-server): the records that introduced
   `core/resolution_roll_modifier` and `core/dispatch_arg_quantity`.
+
+## Postscript — 2026-12-05 — Target placement
+
+The server derives one placement for a classified target. The DSL exposes three
+Bool predicates over that value. `target.grounded` tests the target's own
+ground location. `target.owned` includes the actor's carried and equipped
+items. `target.contained` tests loose carriage directly inside a grounded
+non-body container. The existing location and containment relations supply
+these facts. Authors decide which placement affords an action.
+
+The K-5 addition is one leaf, `Op::ReadTargetPlacement(TargetPlacement)`,
+appended after `ReadKernelFact`. The operand and the evaluation context share
+the closed Rust enum `TargetPlacement::{Grounded, Owned, Contained}`.
+Evaluation compares the operand with the caller's classification. A missing
+classification raises `UnknownField` under D-3. The author rule bench accepts,
+for example, `{"target_placement":"contained"}`.
+
+For each term, replace `target.has_niche('core/<term>')` and
+`target.state('core/<term>')` with `target.<term>`. The parser reports
+`MF-DSL-KERNEL-FACT-SPELLING` and the replacement on either spelling.
+Reapply migrated manifests so stored predicates acquire the typed leaf.
+A bundle that exposes placement to clients declares its own niche ID and
+uses a placement predicate in the niche definition.
