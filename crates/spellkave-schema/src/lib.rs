@@ -3159,6 +3159,7 @@ pub const ALL_EVENT_KIND_PATHS: &[&str] = &[
     "Layer2.ApplyConsequence",
     "Layer2.ResourceDelta",
     "Layer2.ConditionDelta",
+    "Layer2.DeferralClosed",
     "Layer2.TurnStart",
     "Layer2.TurnEnd",
     "Layer2.ChannelSpend",
@@ -3240,6 +3241,19 @@ mod tests {
         for intent in SIDE_EFFECT_INTENT_KINDS {
             assert!(is_composer_registered(kind, intent));
         }
+    }
+
+    #[test]
+    fn closing_a_deferral_admits_side_effect_hooks() {
+        let kind = "Layer2.DeferralClosed";
+        assert!(ALL_EVENT_KIND_PATHS.contains(&kind));
+        for intent in SIDE_EFFECT_INTENT_KINDS {
+            assert!(is_composer_registered(kind, intent));
+        }
+        assert!(!is_composer_registered(
+            kind,
+            CONDITION_HOOK_INTENT_KIND_MODIFIER_DELTA
+        ));
     }
 
     #[test]
