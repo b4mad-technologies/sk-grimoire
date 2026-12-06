@@ -1,5 +1,18 @@
 A grimoire is the book that explains how to write spells and other content for Spellkave.
 
+> **This repository is archived.** On 2026-12-06 the content language moved
+> into the Spellkave server repository, which is private, together with its
+> full history. This copy stays readable at its last state (`48d86e3`), and
+> existing git pins keep working.
+>
+> - Rust crates: each Spellkave release publishes them to
+>   [b4mad-technologies/sk-crates](https://github.com/b4mad-technologies/sk-crates),
+>   one tag per release.
+> - npm: `@spellkave/validate-wasm` and `@spellkave/authoring-wasm` keep
+>   their names. New versions follow the Spellkave release version.
+>
+> Do not open issues or pull requests here.
+
 # sk-grimoire
 
 This Rust workspace defines Spellkave's content language and lets authors
